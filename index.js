@@ -52,6 +52,23 @@ import { startProxyServer } from './src/proxy.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('./package.json');
+const SIGNAL_EXIT_CODES = {
+    SIGHUP: 129,
+    SIGINT: 130,
+    SIGQUIT: 131,
+    SIGILL: 132,
+    SIGTRAP: 133,
+    SIGABRT: 134,
+    SIGBUS: 135,
+    SIGFPE: 136,
+    SIGKILL: 137,
+    SIGUSR1: 138,
+    SIGSEGV: 139,
+    SIGUSR2: 140,
+    SIGPIPE: 141,
+    SIGALRM: 142,
+    SIGTERM: 143
+};
 
 function normalizeEntrypointPath(candidate) {
     if (!candidate) {
@@ -66,6 +83,40 @@ function normalizeEntrypointPath(candidate) {
     } catch {
         return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
     }
+}
+
+function shouldSpawnWithShell(commandPath) {
+    if (process.platform !== 'win32') {
+        return false;
+    }
+
+    const extension = path.extname(commandPath || '').toLowerCase();
+    return extension === '.cmd' || extension === '.bat';
+}
+
+function resolveProcessExitCode(code, signal) {
+    if (typeof code === 'number') {
+        return code;
+    }
+
+    if (signal) {
+        return SIGNAL_EXIT_CODES[signal] ?? 1;
+    }
+
+    return 1;
+}
+
+function createCleanupOnce(cleanup) {
+    let cleaned = false;
+
+    return () => {
+        if (cleaned) {
+            return;
+        }
+
+        cleaned = true;
+        cleanup();
+    };
 }
 
 // --- UTILS ---
@@ -184,6 +235,23 @@ function resolveSelectedService(serviceValue) {
     throw new Error(`Unknown service "${serviceValue}". Supported values: ${supported}.`);
 }
 
+function getRequiredOptionValue(argv, index, optionName) {
+    const value = argv[index + 1];
+    if (!value || value.startsWith('--')) {
+        throw new Error(`${optionName} requires a value.`);
+    }
+
+    return value;
+}
+
+function getRequiredInlineOptionValue(value, optionName) {
+    if (!value) {
+        throw new Error(`${optionName} requires a value.`);
+    }
+
+    return value;
+}
+
 function parseWrapperArgs(argv) {
     const parsed = {
         authAction: 'status',
@@ -200,6 +268,11 @@ function parseWrapperArgs(argv) {
 
     for (let index = 0; index < argv.length; index += 1) {
         const arg = argv[index];
+
+        if (arg === '--') {
+            parsed.claudeArgs.push(...argv.slice(index + 1));
+            break;
+        }
 
         if ((arg === 'doctor' || arg === 'auth') && parsed.command === null && parsed.claudeArgs.length === 0) {
             parsed.command = arg;
@@ -224,24 +297,24 @@ function parseWrapperArgs(argv) {
         }
 
         if (arg === '--strategy') {
-            parsed.strategy = normalizeStrategyValue(argv[index + 1]);
+            parsed.strategy = normalizeStrategyValue(getRequiredOptionValue(argv, index, '--strategy'));
             index += 1;
             continue;
         }
 
         if (arg === '--service') {
-            parsed.service = normalizeServiceValue(argv[index + 1]);
+            parsed.service = normalizeServiceValue(getRequiredOptionValue(argv, index, '--service'));
             index += 1;
             continue;
         }
 
         if (arg.startsWith('--strategy=')) {
-            parsed.strategy = normalizeStrategyValue(arg.slice('--strategy='.length));
+            parsed.strategy = normalizeStrategyValue(getRequiredInlineOptionValue(arg.slice('--strategy='.length), '--strategy'));
             continue;
         }
 
         if (arg.startsWith('--service=')) {
-            parsed.service = normalizeServiceValue(arg.slice('--service='.length));
+            parsed.service = normalizeServiceValue(getRequiredInlineOptionValue(arg.slice('--service='.length), '--service'));
             continue;
         }
 
@@ -255,7 +328,7 @@ function parseWrapperArgs(argv) {
             continue;
         }
 
-        if (arg === '--scionos-debug') {
+        if (arg === '--scionos-debug' || arg === '--scionos') {
             parsed.debug = true;
             continue;
         }
@@ -562,15 +635,12 @@ async function runDoctor(serviceConfig) {
     showStatus('Env token', getEnvironmentToken() ? 'ok' : 'warn', getEnvironmentToken() ? 'available' : 'not set');
     console.log('');
 
-    const envToken = getEnvironmentToken();
-    const candidate = envToken
-        ? { token: envToken, source: 'environment' }
-        : { token: null, source: storedStatus.stored ? 'secure-store' : 'none' };
+    const candidate = getAvailableTokenCandidate(serviceConfig.value);
     let validation = null;
 
     if (!candidate.token) {
-        showStatus(`${serviceConfig.tokenPromptLabel} auth`, 'warn', storedStatus.stored
-            ? 'Skipped: stored token available but not validated during doctor on Windows'
+        showStatus(`${serviceConfig.tokenPromptLabel} auth`, 'warn', candidate.source === 'secure-store-error'
+            ? 'Skipped: stored token is present but could not be read'
             : 'Skipped: no environment or stored token available');
     } else {
         validation = await validateToken(candidate.token, {
@@ -714,6 +784,9 @@ async function main() {
         proxyServer = proxyInfo.server;
         finalBaseUrl = proxyInfo.url; // e.g. http://127.0.0.1:54321
         if (interactive && isDebug) console.log(chalk.gray(`✓ Proxy listening on ${finalBaseUrl}`));
+        if (interactive && isDebug && !proxyInfo.authenticated) {
+            console.log(chalk.yellow('WARN Proxy authentication is not enabled because Claude Code header injection is not verified; binding remains limited to 127.0.0.1.'));
+        }
     }
 
     const env = {
@@ -737,19 +810,19 @@ async function main() {
     const child = spawn(claudeStatus.cliPath, parsed.claudeArgs, {
         stdio: 'inherit',
         env: env,
-        shell: process.platform === 'win32'
+        shell: shouldSpawnWithShell(claudeStatus.cliPath)
     });
 
-    const cleanup = () => {
+    const cleanup = createCleanupOnce(() => {
         if (proxyServer) {
             if (interactive && isDebug) console.log(chalk.gray('\nStopping proxy server...'));
             proxyServer.close();
         }
-    };
+    });
 
-    child.on('exit', (code) => {
+    child.on('exit', (code, signal) => {
         cleanup();
-        process.exit(code ?? 0);
+        process.exit(resolveProcessExitCode(code, signal));
     });
 
     child.on('error', (err) => {
@@ -772,7 +845,7 @@ async function main() {
     process.on('SIGTERM', () => {
         if (child) child.kill('SIGTERM');
         cleanup();
-        process.exit(0);
+        process.exit(resolveProcessExitCode(null, 'SIGTERM'));
     });
 }
 
@@ -787,9 +860,13 @@ if (isEntrypoint) {
 
 export {
     canProceedWithValidation,
+    createCleanupOnce,
     installClaudeCode,
     main,
     normalizeEntrypointPath,
+    parseWrapperArgs,
+    resolveProcessExitCode,
     resolveLaunchToken,
+    shouldSpawnWithShell,
     validateToken
 };

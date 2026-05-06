@@ -87,17 +87,19 @@ describe('secure Windows token storage', () => {
     );
     expect(spawnSync).toHaveBeenCalledWith(
       expect.stringContaining('powershell.exe'),
-      ['-NoProfile', '-NonInteractive', '-Command', expect.stringContaining("[System.Convert]::FromBase64String('ZW5jcnlwdGVkLXRva2Vu')")],
+      ['-NoProfile', '-NonInteractive', '-Command', expect.not.stringContaining('encrypted-token')],
       expect.objectContaining({
         encoding: 'utf8',
+        input: 'encrypted-token',
         env: expect.objectContaining({
           PSModulePath: 'C:\\Program Files\\WindowsPowerShell\\Modules;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\Modules',
         }),
       }),
     );
+    expect(spawnSync.mock.calls[0][1][3]).not.toContain('ZW5jcnlwdGVkLXRva2Vu');
   });
 
-  it('encodes the Windows token in base64 when storing it', async () => {
+  it('passes the Windows token through stdin when storing it', async () => {
     vi.mocked(fs.mkdirSync).mockImplementation(() => undefined);
     vi.mocked(fs.writeFileSync).mockImplementation(() => undefined);
     vi.mocked(fs.statSync).mockReturnValue({size: 12});
@@ -109,14 +111,16 @@ describe('secure Windows token storage', () => {
 
     expect(spawnSync).toHaveBeenCalledWith(
       expect.stringContaining('powershell.exe'),
-      ['-NoProfile', '-NonInteractive', '-Command', expect.stringContaining("[System.Convert]::FromBase64String('ZHVtbXktdG9rZW4=')")],
+      ['-NoProfile', '-NonInteractive', '-Command', expect.not.stringContaining('dummy-token')],
       expect.objectContaining({
         encoding: 'utf8',
+        input: 'dummy-token',
         env: expect.objectContaining({
           PSModulePath: 'C:\\Program Files\\WindowsPowerShell\\Modules;C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\Modules',
         }),
       }),
     );
+    expect(spawnSync.mock.calls[0][1][3]).not.toContain('ZHVtbXktdG9rZW4=');
     expect(fs.writeFileSync).toHaveBeenCalledWith(
       'C:\\Users\\tester\\.claude-scionos\\routerlab-token.secure.txt',
       'encrypted-token',
