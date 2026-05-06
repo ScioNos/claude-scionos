@@ -15,7 +15,7 @@ const SERVICES = {
     secureStorageAccount: 'routerlab-token',
     secureStorageLabel: 'RouterLab Token',
     secureStorageFileName: 'routerlab-token.secure.txt',
-    strategyValues: ['default', 'aws', 'claude-gpt', 'claude-minimax-m2.7', 'claude-glm-5.1'],
+    strategyValues: ['default', 'aws', 'claude-gpt', 'claude-kimi-k2.6', 'claude-minimax-m2.7', 'claude-glm-5.1'],
   },
   llm: {
     value: 'llm',
@@ -28,7 +28,7 @@ const SERVICES = {
     secureStorageAccount: 'routerlab-llm-token',
     secureStorageLabel: 'RouterLab LLM Token',
     secureStorageFileName: 'routerlab-llm-token.secure.txt',
-    strategyValues: ['claude', 'claude-gpt', 'claude-gpt-special', 'deepseek-v4-beta'],
+    strategyValues: ['claude', 'claude-gpt', 'claude-gpt-special', 'deepseek-v4-beta', 'claude-minimax-m2.7'],
   },
 };
 const DEFAULT_SERVICE = 'routerlab';
@@ -126,6 +126,13 @@ const STRATEGIES = [
     mappedModels: ['claude-qwen3.6-plus'],
   },
   {
+    value: 'claude-kimi-k2.6',
+    name: 'Kimi K2.6',
+    description: 'Forces all requests to claude-kimi-k2.6.',
+    selectionDescription: 'Forces all requests to claude-kimi-k2.6.',
+    mappedModels: ['claude-kimi-k2.6'],
+  },
+  {
     value: 'claude-minimax-m2.7',
     name: 'MiniMax M2.7',
     description: 'Forces all requests to claude-minimax-m2.7.',
@@ -149,9 +156,10 @@ async function fetchModels(apiKey, options = {}) {
     timeoutMs = 30000,
   } = options;
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     const response = await fetch(`${baseUrl}/v1/models`, {
       method: 'GET',
       headers: {
@@ -160,19 +168,33 @@ async function fetchModels(apiKey, options = {}) {
       },
       signal: controller.signal,
     });
-    clearTimeout(timeoutId);
 
     if (response.ok) {
-      let payload = null;
+      let payload;
       try {
         payload = await response.json();
       } catch {
-        payload = null;
+        return {
+          valid: false,
+          reason: 'invalid_response',
+          message: 'Model list response is not valid JSON',
+        };
+      }
+
+      const models = extractModelIds(payload);
+      if (models.length === 0) {
+        return {
+          valid: false,
+          reason: 'models_unavailable',
+          message: 'Model list response did not include any model ids',
+          models,
+        };
       }
 
       return {
         valid: true,
-        models: payload ? extractModelIds(payload) : null,
+        models,
+        modelsVerified: true,
       };
     }
 
@@ -193,6 +215,8 @@ async function fetchModels(apiKey, options = {}) {
     }
 
     return {valid: false, reason: 'network_error', message: error.message};
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
@@ -269,10 +293,6 @@ function hasNonEmptyWindowsTokenFile(tokenFile) {
   } catch {
     return false;
   }
-}
-
-function encodeTokenForPowerShell(token) {
-  return Buffer.from(token, 'utf8').toString('base64');
 }
 
 function getServiceStrategies(serviceValue = DEFAULT_SERVICE) {
@@ -532,6 +552,21 @@ function runCommand(command, args, options = {}) {
   return result;
 }
 
+function storeMacOSToken(service, token) {
+  // `security add-generic-password` requires `-w` for non-interactive writes.
+  // Keep this branch isolated so a safer native macOS path can replace it later.
+  return runCommand('security', [
+    'add-generic-password',
+    '-U',
+    '-a',
+    service.secureStorageAccount,
+    '-s',
+    SECURE_STORAGE_SERVICE,
+    '-w',
+    token,
+  ]);
+}
+
 function storeToken(token, serviceValue = DEFAULT_SERVICE) {
   const service = getServiceConfig(serviceValue);
   if (!service) {
@@ -545,10 +580,10 @@ function storeToken(token, serviceValue = DEFAULT_SERVICE) {
 
   if (process.platform === 'win32') {
     const tokenFile = getWindowsTokenFile(service.value);
-    const encodedToken = encodeTokenForPowerShell(token);
     fs.mkdirSync(path.dirname(tokenFile), {recursive: true});
     const encrypted = runPowerShell(
-      `$token = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${encodedToken}')); if ([string]::IsNullOrEmpty($token)) { throw "Token input is empty" }; $secure = ConvertTo-SecureString $token -AsPlainText -Force; ConvertFrom-SecureString $secure`,
+      '$token = [Console]::In.ReadToEnd(); if ([string]::IsNullOrEmpty($token)) { throw "Token input is empty" }; $secure = ConvertTo-SecureString $token -AsPlainText -Force; ConvertFrom-SecureString $secure',
+      {input: token},
     );
     fs.writeFileSync(tokenFile, encrypted, 'utf8');
 
@@ -560,16 +595,7 @@ function storeToken(token, serviceValue = DEFAULT_SERVICE) {
   }
 
   if (process.platform === 'darwin') {
-    const result = runCommand('security', [
-      'add-generic-password',
-      '-U',
-      '-a',
-      service.secureStorageAccount,
-      '-s',
-      SECURE_STORAGE_SERVICE,
-      '-w',
-      token,
-    ]);
+    const result = storeMacOSToken(service, token);
 
     if (result.status !== 0) {
       throw new Error((result.stderr || result.stdout || 'Unable to store token in Keychain').trim());
@@ -622,9 +648,9 @@ function getStoredToken(serviceValue = DEFAULT_SERVICE) {
       return null;
     }
 
-    const encodedEncrypted = encodeTokenForPowerShell(encrypted);
     const token = runPowerShell(
-      `$secure = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('${encodedEncrypted}')) | ConvertTo-SecureString; $ptr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure); try { [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) } finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }`,
+      '$encrypted = [Console]::In.ReadToEnd(); if ([string]::IsNullOrWhiteSpace($encrypted)) { throw "Encrypted token input is empty" }; $secure = $encrypted | ConvertTo-SecureString; $ptr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure); try { [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) } finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }',
+      {input: encrypted},
     );
     return token || null;
   }

@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.0] - 2026-05-06
+
+### Added
+- **RouterLab Kimi Strategy**: Added `claude-kimi-k2.6` to the default RouterLab strategy menu and documentation.
+- **LLM MiniMax Strategy**: Exposed `claude-minimax-m2.7` for `--service llm` so invitation-only LLM launches can force MiniMax routing.
+- **Audit Coverage**: Added targeted tests for proxy authorization, exit-code resolution, CLI argument parsing, secure Windows token storage, model-list validation, and documentation consistency.
+
+### Changed
+- **Documentation**: Updated the English and French READMEs to reflect the current RouterLab and LLM strategy menus.
+- **Development Dependencies**: Updated `eslint` and `globals` to their latest compatible versions.
+- **Versioning**: Bumped the published package metadata to `4.5.0`.
+
+### Fixed
+- **Windows Secure Storage**: Stopped passing stored tokens and encrypted DPAPI blobs through PowerShell command arguments; Windows encryption and decryption now read sensitive values from stdin.
+- **Local Proxy Safety**: Added local proxy authorization helpers, restricted accepted proxy routes, normalized JSON error responses, and ensured the local proxy secret is stripped before forwarding upstream.
+- **Process Exit Codes**: Preserved child process exit codes and converted child signals such as `SIGTERM` and `SIGINT` into non-zero conventional wrapper exit codes.
+- **Claude Code Launch Arguments**: Kept ScioNos debug flags out of forwarded Claude Code arguments and avoided `shell: true` for direct `.exe` launches on Windows.
+- **Model Verification**: Treat invalid or empty model-list responses as failed validation instead of considering them verified.
+
 ## [4.4.0] - 2026-04-28
 
 ### Fixed
@@ -352,6 +371,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automatic credential cleanup on exit
 - Environment variable isolation
 
+[4.5.0]: https://github.com/ScioNos/claude-scionos/compare/v4.4.0...v4.5.0
+[4.4.0]: https://github.com/ScioNos/claude-scionos/compare/v4.3.5...v4.4.0
+[4.3.5]: https://github.com/ScioNos/claude-scionos/compare/v4.3.4...v4.3.5
+[4.3.4]: https://github.com/ScioNos/claude-scionos/compare/v4.3.3...v4.3.4
+[4.3.3]: https://github.com/ScioNos/claude-scionos/compare/v4.3.2...v4.3.3
+[4.3.2]: https://github.com/ScioNos/claude-scionos/compare/v4.3.1...v4.3.2
+[4.3.1]: https://github.com/ScioNos/claude-scionos/compare/v4.3.0...v4.3.1
+[4.3.0]: https://github.com/ScioNos/claude-scionos/compare/v4.2.0...v4.3.0
+[4.2.0]: https://github.com/ScioNos/claude-scionos/compare/v4.1.3...v4.2.0
 [4.1.3]: https://github.com/ScioNos/claude-scionos/compare/v4.1.2...v4.1.3
 [4.1.2]: https://github.com/ScioNos/claude-scionos/compare/v4.1.1...v4.1.2
 [4.1.1]: https://github.com/ScioNos/claude-scionos/compare/v4.1.0...v4.1.1

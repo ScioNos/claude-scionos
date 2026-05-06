@@ -17,6 +17,8 @@ const HOP_BY_HOP_HEADERS = new Set([
 ]);
 const PROXY_AUTH_HEADER = 'x-scionos-proxy-secret';
 const MESSAGES_PATH = '/v1/messages';
+const COUNT_TOKENS_PATH = '/v1/messages/count_tokens';
+const MODELS_PATH = '/v1/models';
 const REASONING_CONTENT_BLOCK_TYPES = new Set(['thinking', 'redacted_thinking']);
 const REASONING_DELTA_TYPES = new Set(['thinking_delta', 'signature_delta']);
 
@@ -236,8 +238,12 @@ function writeJsonError(res, statusCode, payload) {
     return;
   }
 
-  res.writeHead(statusCode);
-  res.end(JSON.stringify(payload));
+  const body = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': String(Buffer.byteLength(body)),
+  });
+  res.end(body);
 }
 
 function getRequestPath(req) {
@@ -253,7 +259,11 @@ function isAuthorizedProxyRequest(req, proxySecret) {
 }
 
 function isAllowedProxyRoute(req) {
-  return req.method === 'POST' && getRequestPath(req) === MESSAGES_PATH;
+  const path = getRequestPath(req);
+  return (
+    (req.method === 'POST' && (path === MESSAGES_PATH || path === COUNT_TOKENS_PATH))
+    || (req.method === 'GET' && path === MODELS_PATH)
+  );
 }
 
 async function handleMessageRequest(req, res, options) {
@@ -618,6 +628,18 @@ function startProxyServer(targetModel, validToken, options = {}) {
         return;
       }
 
+      if (req.method === 'GET' && getRequestPath(req) === MODELS_PATH) {
+        forwardRequest(req, res, {
+          baseUrl,
+          debug,
+          onDebug,
+          onError,
+          timeout: 30000,
+          validToken,
+        });
+        return;
+      }
+
       handleMessageRequest(req, res, {
         availableModels,
         baseUrl,
@@ -631,7 +653,7 @@ function startProxyServer(targetModel, validToken, options = {}) {
 
     server.listen(0, '127.0.0.1', () => {
       const address = server.address();
-      resolve({server, url: `http://127.0.0.1:${address.port}`});
+      resolve({server, url: `http://127.0.0.1:${address.port}`, authenticated: Boolean(proxySecret)});
     });
 
     server.on('error', (error) => reject(error));
@@ -640,6 +662,8 @@ function startProxyServer(targetModel, validToken, options = {}) {
 
 export {
   buildProxyRequestOptions,
+  isAuthorizedProxyRequest,
+  isAllowedProxyRoute,
   normalizeProxyHeaders,
   PROXY_AUTH_HEADER,
   resolveMappedModel,
