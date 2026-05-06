@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
 import path from 'node:path';
-import { assessStrategy, assessStrategyLaunch, DEFAULT_CLAUDE_MODELS, AWS_CLAUDE_MODELS, getFallbackStrategy, getServiceConfig, getStrategyChoices, hasExploitableModelIds, resolveServiceBaseUrl, validateTokenFormat } from '../src/routerlab.js';
-import { buildProxyRequestOptions, normalizeProxyHeaders, PROXY_AUTH_HEADER, resolveMappedModel, sanitizeAnthropicCompatiblePayload, sanitizeAnthropicStreamEvent } from '../src/proxy.js';
-import { normalizeEntrypointPath, resolveLaunchToken } from '../index.js';
+import { assessStrategy, assessStrategyLaunch, DEFAULT_CLAUDE_MODELS, AWS_CLAUDE_MODELS, fetchModels, getFallbackStrategy, getServiceConfig, getStrategyChoices, hasExploitableModelIds, resolveServiceBaseUrl, validateTokenFormat } from '../src/routerlab.js';
+import { buildProxyRequestOptions, isAllowedProxyRoute, isAuthorizedProxyRequest, normalizeProxyHeaders, PROXY_AUTH_HEADER, resolveMappedModel, sanitizeAnthropicCompatiblePayload, sanitizeAnthropicStreamEvent, startProxyServer } from '../src/proxy.js';
+import { createCleanupOnce, normalizeEntrypointPath, parseWrapperArgs, resolveLaunchToken, resolveProcessExitCode, shouldSpawnWithShell } from '../index.js';
 
 describe('proxy request handling', () => {
   it('keeps useful upstream headers while stripping hop-by-hop ones', () => {
@@ -45,6 +46,45 @@ describe('proxy request handling', () => {
       'x-api-key': 'fresh-token',
       'Content-Length': '42',
     });
+  });
+
+  it('authorizes proxy requests only when the expected local secret is present', () => {
+    expect(isAuthorizedProxyRequest({headers: {}}, null)).toBe(true);
+    expect(isAuthorizedProxyRequest({headers: {}}, 'session-secret')).toBe(false);
+    expect(isAuthorizedProxyRequest({
+      headers: {
+        [PROXY_AUTH_HEADER]: 'session-secret',
+      },
+    }, 'session-secret')).toBe(true);
+  });
+
+  it('allows the Anthropic-compatible routes Claude Code may call through the proxy', () => {
+    expect(isAllowedProxyRoute({method: 'POST', url: '/v1/messages'})).toBe(true);
+    expect(isAllowedProxyRoute({method: 'POST', url: '/v1/messages/count_tokens'})).toBe(true);
+    expect(isAllowedProxyRoute({method: 'GET', url: '/v1/models'})).toBe(true);
+    expect(isAllowedProxyRoute({method: 'GET', url: '/v1/messages'})).toBe(false);
+    expect(isAllowedProxyRoute({method: 'POST', url: '/v1/other'})).toBe(false);
+  });
+
+  it('rejects HTTP proxy requests when a local secret is required but missing', async () => {
+    const proxyInfo = await startProxyServer('aws', 'valid-token', {
+      proxySecret: 'session-secret',
+    });
+
+    try {
+      expect(proxyInfo.authenticated).toBe(true);
+      const response = await fetch(`${proxyInfo.url}/v1/messages`, {
+        method: 'POST',
+        body: JSON.stringify({model: 'claude-3-7-sonnet'}),
+      });
+
+      expect(response.status).toBe(403);
+      expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8');
+      expect(response.headers.get('content-length')).toBe(String(Buffer.byteLength(JSON.stringify({error: {message: 'Forbidden'}}))));
+      await expect(response.json()).resolves.toEqual({error: {message: 'Forbidden'}});
+    } finally {
+      proxyInfo.server.close();
+    }
   });
 
   it('removes MiniMax reasoning blocks from JSON responses', () => {
@@ -191,6 +231,7 @@ describe('proxy request handling', () => {
     expect(resolveMappedModel('aws', 'claude-3-5-haiku')).toBe('aws-claude-haiku-4-5-20251001');
     expect(resolveMappedModel('aws', 'claude-3-opus')).toBe('aws-claude-opus-4-6');
     expect(resolveMappedModel('aws', 'claude-3-7-sonnet')).toBe('aws-claude-sonnet-4-6');
+    expect(resolveMappedModel('claude-kimi-k2.6', 'claude-3-7-sonnet')).toBe('claude-kimi-k2.6');
     expect(resolveMappedModel('claude-glm-5.1', 'claude-3-7-sonnet')).toBe('claude-glm-5.1');
   });
 
@@ -249,7 +290,9 @@ describe('strategy metadata', () => {
   it('marks default and mapped strategies as ready only when all required models are available', () => {
     expect(assessStrategy('default', DEFAULT_CLAUDE_MODELS).level).toBe('ready');
     expect(assessStrategy('claude', DEFAULT_CLAUDE_MODELS, 'llm').level).toBe('ready');
+    expect(assessStrategy('claude-kimi-k2.6', ['claude-kimi-k2.6']).level).toBe('ready');
     expect(assessStrategy('claude-glm-5.1', ['claude-glm-5.1']).level).toBe('ready');
+    expect(assessStrategy('claude-minimax-m2.7', ['claude-minimax-m2.7'], 'llm').level).toBe('ready');
     expect(assessStrategy('aws', AWS_CLAUDE_MODELS).level).toBe('ready');
     expect(assessStrategy('claude-gpt-special', ['claude-gpt-5.4-sp'], 'llm').level).toBe('ready');
     expect(assessStrategy('deepseek-v4-beta', ['claude-deepseek-v4-pro', 'claude-deepseek-v4-flash'], 'llm').level).toBe('ready');
@@ -313,6 +356,11 @@ describe('strategy metadata', () => {
       value: 'claude-glm-5.1',
       description: 'Forces all requests to claude-glm-5.1.',
     });
+    expect(choices.find((choice) => choice.value === 'claude-kimi-k2.6')).toEqual({
+      name: 'Kimi K2.6',
+      value: 'claude-kimi-k2.6',
+      description: 'Forces all requests to claude-kimi-k2.6.',
+    });
     expect(choices.every((choice) => !choice.name.includes('[Ready]'))).toBe(true);
   });
 
@@ -332,6 +380,7 @@ describe('strategy metadata', () => {
       'claude-gpt',
       'claude-gpt-special',
       'deepseek-v4-beta',
+      'claude-minimax-m2.7',
     ]);
     expect(llmChoices.find((choice) => choice.value === 'claude')).toEqual({
       name: 'Claude (Opus 4.6)',
@@ -348,6 +397,11 @@ describe('strategy metadata', () => {
       value: 'deepseek-v4-beta',
       description: 'Opus 4.7 => claude-deepseek-v4-pro, Sonnet 4.6 => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
     });
+    expect(llmChoices.find((choice) => choice.value === 'claude-minimax-m2.7')).toEqual({
+      name: 'MiniMax M2.7',
+      value: 'claude-minimax-m2.7',
+      description: 'Forces all requests to claude-minimax-m2.7.',
+    });
   });
 
   it('keeps claude-gpt as the third routerlab option', () => {
@@ -357,6 +411,7 @@ describe('strategy metadata', () => {
       'default',
       'aws',
       'claude-gpt',
+      'claude-kimi-k2.6',
       'claude-minimax-m2.7',
       'claude-glm-5.1',
     ]);
@@ -371,6 +426,8 @@ describe('strategy metadata', () => {
   });
 
   it('falls back to default only when a strategy is unavailable', () => {
+    expect(getFallbackStrategy('claude-kimi-k2.6', ['claude-kimi-k2.6'])).toBe('claude-kimi-k2.6');
+    expect(getFallbackStrategy('claude-kimi-k2.6', ['claude-glm-5.1'])).toBe(null);
     expect(getFallbackStrategy('claude-glm-5.1', ['claude-glm-5.1'])).toBe('claude-glm-5.1');
     expect(getFallbackStrategy('claude-glm-5.1', ['claude-minimax-m2.7'])).toBe(null);
     expect(getFallbackStrategy('default', DEFAULT_CLAUDE_MODELS.slice(0, 1))).toBe(null);
@@ -387,6 +444,8 @@ describe('strategy metadata', () => {
     expect(getFallbackStrategy('claude-gpt', ['claude-gpt-5.4'], 'llm')).toBe('claude-gpt');
     expect(getFallbackStrategy('claude-gpt-special', ['claude-gpt-5.4-sp'], 'llm')).toBe('claude-gpt-special');
     expect(getFallbackStrategy('deepseek-v4-beta', ['claude-deepseek-v4-pro', 'claude-deepseek-v4-flash'], 'llm')).toBe('deepseek-v4-beta');
+    expect(getFallbackStrategy('claude-minimax-m2.7', ['claude-minimax-m2.7'], 'llm')).toBe('claude-minimax-m2.7');
+    expect(getFallbackStrategy('claude-minimax-m2.7', ['claude-gpt-5.4'], 'llm')).toBe(null);
   });
 });
 
@@ -400,6 +459,7 @@ describe('wrapper validation helpers', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it('rejects obviously invalid token formats locally', () => {
@@ -435,6 +495,108 @@ describe('wrapper validation helpers', () => {
       'environment token is invalid: Token seems invalid (too short).',
     );
   });
+
+  it('keeps ScioNos debug flags out of Claude Code arguments', () => {
+    expect(parseWrapperArgs(['--scionos', '-p', 'hello'])).toMatchObject({
+      claudeArgs: ['-p', 'hello'],
+      debug: true,
+    });
+    expect(parseWrapperArgs(['--scionos-debug', '-p', 'hello'])).toMatchObject({
+      claudeArgs: ['-p', 'hello'],
+      debug: true,
+    });
+  });
+
+  it('stops wrapper parsing after -- and forwards the rest to Claude Code', () => {
+    expect(parseWrapperArgs(['--', '--help'])).toMatchObject({
+      claudeArgs: ['--help'],
+      help: false,
+    });
+    expect(parseWrapperArgs(['--strategy', 'aws', '--', '-p', 'hello'])).toMatchObject({
+      strategy: 'aws',
+      claudeArgs: ['-p', 'hello'],
+    });
+  });
+
+  it('rejects wrapper options that require missing values', () => {
+    expect(() => parseWrapperArgs(['--service'])).toThrow('--service requires a value.');
+    expect(() => parseWrapperArgs(['--strategy'])).toThrow('--strategy requires a value.');
+    expect(() => parseWrapperArgs(['--service', '--strategy', 'aws'])).toThrow('--service requires a value.');
+    expect(() => parseWrapperArgs(['--strategy', '--no-prompt'])).toThrow('--strategy requires a value.');
+    expect(() => parseWrapperArgs(['--service='])).toThrow('--service requires a value.');
+    expect(() => parseWrapperArgs(['--strategy='])).toThrow('--strategy requires a value.');
+  });
+
+  it('rejects unusable model list responses instead of treating them as validated', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockRejectedValue(new Error('bad json')),
+    }));
+
+    await expect(fetchModels('token')).resolves.toMatchObject({
+      valid: false,
+      reason: 'invalid_response',
+    });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({data: []}),
+    }));
+
+    await expect(fetchModels('token')).resolves.toMatchObject({
+      valid: false,
+      reason: 'models_unavailable',
+      models: [],
+    });
+  });
+
+  it('clears validation timeout even when fetch fails immediately', async () => {
+    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network down')));
+
+    await expect(fetchModels('token')).resolves.toMatchObject({
+      valid: false,
+      reason: 'network_error',
+    });
+    expect(clearTimeoutSpy).toHaveBeenCalled();
+  });
+});
+
+describe('process lifecycle helpers', () => {
+  it('preserves child exit codes and converts signals to non-zero conventional codes', () => {
+    expect(resolveProcessExitCode(0, null)).toBe(0);
+    expect(resolveProcessExitCode(2, null)).toBe(2);
+    expect(resolveProcessExitCode(null, 'SIGTERM')).toBe(143);
+    expect(resolveProcessExitCode(null, 'SIGINT')).toBe(130);
+    expect(resolveProcessExitCode(null, 'SIGUNKNOWN')).toBe(1);
+    expect(resolveProcessExitCode(null, null)).toBe(1);
+  });
+
+  it('runs process cleanup only once', () => {
+    const cleanupTask = vi.fn();
+    const cleanup = createCleanupOnce(cleanupTask);
+
+    cleanup();
+    cleanup();
+
+    expect(cleanupTask).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses shell only for Windows command scripts', () => {
+    const originalPlatform = process.platform;
+
+    try {
+      Object.defineProperty(process, 'platform', {value: 'win32'});
+      expect(shouldSpawnWithShell('C:\\Users\\tester\\.local\\bin\\claude.exe')).toBe(false);
+      expect(shouldSpawnWithShell('C:\\Users\\tester\\AppData\\Roaming\\npm\\claude.cmd')).toBe(true);
+      expect(shouldSpawnWithShell('C:\\tools\\claude.bat')).toBe(true);
+
+      Object.defineProperty(process, 'platform', {value: 'linux'});
+      expect(shouldSpawnWithShell('/usr/local/bin/claude')).toBe(false);
+    } finally {
+      Object.defineProperty(process, 'platform', {value: originalPlatform});
+    }
+  });
 });
 
 describe('entrypoint detection', () => {
@@ -443,5 +605,25 @@ describe('entrypoint detection', () => {
     const relative = path.join('.', 'index.js');
 
     expect(normalizeEntrypointPath(relative)).toBe(normalizeEntrypointPath(absolute));
+  });
+});
+
+describe('documentation consistency', () => {
+  it('documents only exposed strategies and the correct claude-gpt mapping direction', () => {
+    const readme = fs.readFileSync('README.md', 'utf8');
+    const readmeFr = fs.readFileSync('README.fr.md', 'utf8');
+
+    expect(readme).not.toContain('claude-qwen3.6-plus');
+    expect(readmeFr).not.toContain('claude-qwen3.6-plus');
+    expect(readme).toContain('`claude-kimi-k2.6`: force all requests to `claude-kimi-k2.6`');
+    expect(readmeFr).toContain('`claude-kimi-k2.6` : force toutes les requêtes vers `claude-kimi-k2.6`');
+    expect(readme).toContain('`llm` currently exposes `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4-beta`, and `claude-minimax-m2.7`');
+    expect(readmeFr).toContain('`llm` expose pour l\'instant `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4-beta` et `claude-minimax-m2.7`');
+    expect(readme).toContain('Opus requests map to `claude-gpt-5.5`');
+    expect(readme).toContain('Sonnet requests map to `claude-gpt-5.4`');
+    expect(readme).toContain('Haiku requests map to `claude-gpt-5.4-mini`');
+    expect(readmeFr).toContain('les requêtes Opus sont mappées vers `claude-gpt-5.5`');
+    expect(readmeFr).toContain('les requêtes Sonnet vers `claude-gpt-5.4`');
+    expect(readmeFr).toContain('les requêtes Haiku vers `claude-gpt-5.4-mini`');
   });
 });
