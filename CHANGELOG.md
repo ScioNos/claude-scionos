@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.6.0] - 2026-05-09
+
+### Changed
+- **Claude Strategy Labels**: Simplified the interactive labels to `Claude Native` and `Claude` so the menu no longer hard-codes the Opus version in those entries.
+- **Claude Model Targets**: Updated the standard Claude and AWS proxy mappings from Opus `4.6` to Opus `4.7` while keeping Sonnet on `4.6`.
+- **AWS Menu Label**: Kept the AWS pricing hint in the selector with the label `💸 Claude via AWS (-50%)`.
+- **Strategy Lineup**: Removed `claude-minimax-m2.7`, added `claude-glm-5.1` to the invitation-only `llm` service, and exposed `deepseek-v4-beta` on the default `routerlab` service.
+- **Strategy Ordering**: Reordered the `llm` service selector to `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4-beta`, and `claude-glm-5.1`.
+- **Documentation and Tests**: Updated the English and French READMEs plus runtime coverage to match the current strategy menus, labels, and model mappings.
+
+### Fixed
+- **Runtime Coverage**: Aligned strategy, fallback, documentation, and model-routing tests with the current RouterLab and RouterLab LLM behavior.
+
 ## [4.5.0] - 2026-05-06
 
 ### Added

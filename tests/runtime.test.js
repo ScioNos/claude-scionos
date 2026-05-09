@@ -229,7 +229,7 @@ describe('proxy request handling', () => {
 
   it('maps AWS models dynamically from the requested Claude model', () => {
     expect(resolveMappedModel('aws', 'claude-3-5-haiku')).toBe('aws-claude-haiku-4-5-20251001');
-    expect(resolveMappedModel('aws', 'claude-3-opus')).toBe('aws-claude-opus-4-6');
+    expect(resolveMappedModel('aws', 'claude-3-opus')).toBe('aws-claude-opus-4-7');
     expect(resolveMappedModel('aws', 'claude-3-7-sonnet')).toBe('aws-claude-sonnet-4-6');
     expect(resolveMappedModel('claude-kimi-k2.6', 'claude-3-7-sonnet')).toBe('claude-kimi-k2.6');
     expect(resolveMappedModel('claude-glm-5.1', 'claude-3-7-sonnet')).toBe('claude-glm-5.1');
@@ -261,7 +261,7 @@ describe('proxy request handling', () => {
 
   it('maps llm Claude models dynamically from the requested Claude model', () => {
     expect(resolveMappedModel('claude', 'claude-3-5-haiku')).toBe('claude-haiku-4-5-20251001');
-    expect(resolveMappedModel('claude', 'claude-3-opus')).toBe('claude-opus-4-6');
+    expect(resolveMappedModel('claude', 'claude-3-opus')).toBe('claude-opus-4-7');
     expect(resolveMappedModel('claude', 'claude-3-7-sonnet')).toBe('claude-sonnet-4-6');
     expect(resolveMappedModel('claude', 'unknown-model')).toBe('claude-sonnet-4-6');
   });
@@ -292,7 +292,7 @@ describe('strategy metadata', () => {
     expect(assessStrategy('claude', DEFAULT_CLAUDE_MODELS, 'llm').level).toBe('ready');
     expect(assessStrategy('claude-kimi-k2.6', ['claude-kimi-k2.6']).level).toBe('ready');
     expect(assessStrategy('claude-glm-5.1', ['claude-glm-5.1']).level).toBe('ready');
-    expect(assessStrategy('claude-minimax-m2.7', ['claude-minimax-m2.7'], 'llm').level).toBe('ready');
+    expect(assessStrategy('claude-glm-5.1', ['claude-glm-5.1'], 'llm').level).toBe('ready');
     expect(assessStrategy('aws', AWS_CLAUDE_MODELS).level).toBe('ready');
     expect(assessStrategy('claude-gpt-special', ['claude-gpt-5.4-sp'], 'llm').level).toBe('ready');
     expect(assessStrategy('deepseek-v4-beta', ['claude-deepseek-v4-pro', 'claude-deepseek-v4-flash'], 'llm').level).toBe('ready');
@@ -316,7 +316,7 @@ describe('strategy metadata', () => {
   });
 
   it('treats llm strategies as verified when Claude-family models are reported', () => {
-    const reportedModels = ['claude-haiku-4-5-20251001', 'claude-sonnet-4-6', 'claude-opus-4-6'];
+    const reportedModels = ['claude-haiku-4-5-20251001', 'claude-sonnet-4-6', 'claude-opus-4-7'];
 
     expect(hasExploitableModelIds(reportedModels, 'llm')).toBe(true);
     expect(assessStrategy('claude-gpt', reportedModels, 'llm').level).toBe('unavailable');
@@ -336,9 +336,9 @@ describe('strategy metadata', () => {
     const awsReadiness = assessStrategyLaunch('aws', AWS_CLAUDE_MODELS.slice(0, 2));
 
     expect(defaultReadiness.ready).toBe(false);
-    expect(defaultReadiness.missingModels).toEqual(['claude-opus-4-6']);
+    expect(defaultReadiness.missingModels).toEqual(['claude-opus-4-7']);
     expect(awsReadiness.ready).toBe(false);
-    expect(awsReadiness.missingModels).toEqual(['aws-claude-opus-4-6']);
+    expect(awsReadiness.missingModels).toEqual(['aws-claude-opus-4-7']);
   });
 
   it('keeps single-model llm routes launchable when the service reports a matching model', () => {
@@ -368,11 +368,12 @@ describe('strategy metadata', () => {
     const llmChoices = getStrategyChoices([
       'claude-haiku-4-5-20251001',
       'claude-sonnet-4-6',
-      'claude-opus-4-6',
+      'claude-opus-4-7',
       'claude-gpt-5.4',
       'claude-gpt-5.4-sp',
       'claude-deepseek-v4-pro',
       'claude-deepseek-v4-flash',
+      'claude-glm-5.1',
     ], 'llm');
 
     expect(llmChoices.map((choice) => choice.value)).toEqual([
@@ -380,10 +381,10 @@ describe('strategy metadata', () => {
       'claude-gpt',
       'claude-gpt-special',
       'deepseek-v4-beta',
-      'claude-minimax-m2.7',
+      'claude-glm-5.1',
     ]);
     expect(llmChoices.find((choice) => choice.value === 'claude')).toEqual({
-      name: 'Claude (Opus 4.6)',
+      name: 'Claude',
       value: 'claude',
       description: 'Map models to claude-haiku, claude-sonnet, claude-opus.',
     });
@@ -397,10 +398,10 @@ describe('strategy metadata', () => {
       value: 'deepseek-v4-beta',
       description: 'Opus 4.7 => claude-deepseek-v4-pro, Sonnet 4.6 => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
     });
-    expect(llmChoices.find((choice) => choice.value === 'claude-minimax-m2.7')).toEqual({
-      name: 'MiniMax M2.7',
-      value: 'claude-minimax-m2.7',
-      description: 'Forces all requests to claude-minimax-m2.7.',
+    expect(llmChoices.find((choice) => choice.value === 'claude-glm-5.1')).toEqual({
+      name: 'GLM-5.1',
+      value: 'claude-glm-5.1',
+      description: 'Forces all requests to claude-glm-5.1.',
     });
   });
 
@@ -411,8 +412,8 @@ describe('strategy metadata', () => {
       'default',
       'aws',
       'claude-gpt',
+      'deepseek-v4-beta',
       'claude-kimi-k2.6',
-      'claude-minimax-m2.7',
       'claude-glm-5.1',
     ]);
   });
@@ -422,14 +423,14 @@ describe('strategy metadata', () => {
 
     expect(routerlabChoices.map((choice) => choice.value)).toContain('claude-gpt');
     expect(routerlabChoices.map((choice) => choice.value)).not.toContain('claude-gpt-special');
-    expect(routerlabChoices.map((choice) => choice.value)).not.toContain('deepseek-v4-beta');
+    expect(routerlabChoices.map((choice) => choice.value)).toContain('deepseek-v4-beta');
   });
 
   it('falls back to default only when a strategy is unavailable', () => {
     expect(getFallbackStrategy('claude-kimi-k2.6', ['claude-kimi-k2.6'])).toBe('claude-kimi-k2.6');
     expect(getFallbackStrategy('claude-kimi-k2.6', ['claude-glm-5.1'])).toBe(null);
     expect(getFallbackStrategy('claude-glm-5.1', ['claude-glm-5.1'])).toBe('claude-glm-5.1');
-    expect(getFallbackStrategy('claude-glm-5.1', ['claude-minimax-m2.7'])).toBe(null);
+    expect(getFallbackStrategy('claude-glm-5.1', ['claude-gpt-5.4'])).toBe(null);
     expect(getFallbackStrategy('default', DEFAULT_CLAUDE_MODELS.slice(0, 1))).toBe(null);
     expect(getFallbackStrategy('claude', DEFAULT_CLAUDE_MODELS.slice(0, 2), 'llm')).toBe(null);
     expect(getFallbackStrategy('claude', DEFAULT_CLAUDE_MODELS, 'llm')).toBe('claude');
@@ -444,8 +445,8 @@ describe('strategy metadata', () => {
     expect(getFallbackStrategy('claude-gpt', ['claude-gpt-5.4'], 'llm')).toBe('claude-gpt');
     expect(getFallbackStrategy('claude-gpt-special', ['claude-gpt-5.4-sp'], 'llm')).toBe('claude-gpt-special');
     expect(getFallbackStrategy('deepseek-v4-beta', ['claude-deepseek-v4-pro', 'claude-deepseek-v4-flash'], 'llm')).toBe('deepseek-v4-beta');
-    expect(getFallbackStrategy('claude-minimax-m2.7', ['claude-minimax-m2.7'], 'llm')).toBe('claude-minimax-m2.7');
-    expect(getFallbackStrategy('claude-minimax-m2.7', ['claude-gpt-5.4'], 'llm')).toBe(null);
+    expect(getFallbackStrategy('claude-glm-5.1', ['claude-glm-5.1'], 'llm')).toBe('claude-glm-5.1');
+    expect(getFallbackStrategy('claude-glm-5.1', ['claude-gpt-5.4'], 'llm')).toBe(null);
   });
 });
 
@@ -617,8 +618,10 @@ describe('documentation consistency', () => {
     expect(readmeFr).not.toContain('claude-qwen3.6-plus');
     expect(readme).toContain('`claude-kimi-k2.6`: force all requests to `claude-kimi-k2.6`');
     expect(readmeFr).toContain('`claude-kimi-k2.6` : force toutes les requêtes vers `claude-kimi-k2.6`');
-    expect(readme).toContain('`llm` currently exposes `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4-beta`, and `claude-minimax-m2.7`');
-    expect(readmeFr).toContain('`llm` expose pour l\'instant `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4-beta` et `claude-minimax-m2.7`');
+    expect(readme).toContain('`llm` currently exposes `claude`, `claude-gpt`, `claude-gpt-special`, and `deepseek-v4-beta`');
+    expect(readmeFr).toContain('`llm` expose pour l\'instant `claude`, `claude-gpt`, `claude-gpt-special` et `deepseek-v4-beta`');
+    expect(readme).toContain('`routerlab` also exposes `claude-gpt`, `claude-kimi-k2.6`, and `claude-glm-5.1`');
+    expect(readmeFr).toContain('`routerlab` expose aussi `claude-gpt`, `claude-kimi-k2.6` et `claude-glm-5.1`');
     expect(readme).toContain('Opus requests map to `claude-gpt-5.5`');
     expect(readme).toContain('Sonnet requests map to `claude-gpt-5.4`');
     expect(readme).toContain('Haiku requests map to `claude-gpt-5.4-mini`');
