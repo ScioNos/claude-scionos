@@ -136,7 +136,7 @@ function getPreferredClaudeModel(requestedModel = '') {
   }
 
   if (requestedModel.includes('opus')) {
-    return 'claude-opus-4-6';
+    return 'claude-opus-4-7';
   }
 
   return 'claude-sonnet-4-6';
@@ -227,7 +227,7 @@ function resolveMappedModel(targetModel, requestedModel = '', availableModels = 
   }
 
   if (requestedModel.includes('opus')) {
-    return 'aws-claude-opus-4-6';
+    return 'aws-claude-opus-4-7';
   }
 
   return 'aws-claude-sonnet-4-6';
