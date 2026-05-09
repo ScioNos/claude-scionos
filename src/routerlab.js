@@ -15,7 +15,7 @@ const SERVICES = {
     secureStorageAccount: 'routerlab-token',
     secureStorageLabel: 'RouterLab Token',
     secureStorageFileName: 'routerlab-token.secure.txt',
-    strategyValues: ['default', 'aws', 'claude-gpt', 'claude-kimi-k2.6', 'claude-minimax-m2.7', 'claude-glm-5.1'],
+    strategyValues: ['default', 'aws', 'claude-gpt', 'deepseek-v4-beta', 'claude-kimi-k2.6', 'claude-glm-5.1'],
   },
   llm: {
     value: 'llm',
@@ -28,7 +28,7 @@ const SERVICES = {
     secureStorageAccount: 'routerlab-llm-token',
     secureStorageLabel: 'RouterLab LLM Token',
     secureStorageFileName: 'routerlab-llm-token.secure.txt',
-    strategyValues: ['claude', 'claude-gpt', 'claude-gpt-special', 'deepseek-v4-beta', 'claude-minimax-m2.7'],
+    strategyValues: ['claude', 'claude-gpt', 'claude-gpt-special', 'deepseek-v4-beta', 'claude-glm-5.1'],
   },
 };
 const DEFAULT_SERVICE = 'routerlab';
@@ -44,12 +44,12 @@ const SECURE_STORAGE_ACCOUNT = SERVICES[DEFAULT_SERVICE].secureStorageAccount;
 const DEFAULT_CLAUDE_MODELS = [
   'claude-haiku-4-5-20251001',
   'claude-sonnet-4-6',
-  'claude-opus-4-6',
+  'claude-opus-4-7',
 ];
 const AWS_CLAUDE_MODELS = [
   'aws-claude-haiku-4-5-20251001',
   'aws-claude-sonnet-4-6',
-  'aws-claude-opus-4-6',
+  'aws-claude-opus-4-7',
 ];
 
 const STRATEGIES = [
@@ -57,7 +57,7 @@ const STRATEGIES = [
     value: 'default',
     name: 'Claude Native',
     description: 'Uses Claude natively without a local proxy.',
-    selectionName: 'Claude Native (Opus 4.7)',
+    selectionName: 'Claude Native',
     selectionDescription: 'Standard behavior. Claude decides which model to use.',
     requiredModels: DEFAULT_CLAUDE_MODELS,
   },
@@ -65,7 +65,7 @@ const STRATEGIES = [
     value: 'aws',
     name: 'Claude via AWS',
     description: 'Maps Claude requests to AWS-backed Claude variants.',
-    selectionName: 'Claude via AWS (Opus 4.6, -50%)',
+    selectionName: '💸 Claude via AWS (-50%)',
     selectionDescription: 'Map models to aws-claude-haiku, aws-claude-sonnet, aws-claude-opus.',
     requiredModels: AWS_CLAUDE_MODELS,
     mappedModels: AWS_CLAUDE_MODELS,
@@ -88,7 +88,7 @@ const STRATEGIES = [
     value: 'claude',
     name: 'Claude',
     description: 'Maps Claude requests to standard Claude variants via a local proxy.',
-    selectionName: 'Claude (Opus 4.6)',
+    selectionName: 'Claude',
     selectionDescription: 'Map models to claude-haiku, claude-sonnet, claude-opus.',
     requiredModels: DEFAULT_CLAUDE_MODELS,
     mappedModels: DEFAULT_CLAUDE_MODELS,
@@ -131,13 +131,6 @@ const STRATEGIES = [
     description: 'Forces all requests to claude-kimi-k2.6.',
     selectionDescription: 'Forces all requests to claude-kimi-k2.6.',
     mappedModels: ['claude-kimi-k2.6'],
-  },
-  {
-    value: 'claude-minimax-m2.7',
-    name: 'MiniMax M2.7',
-    description: 'Forces all requests to claude-minimax-m2.7.',
-    selectionDescription: 'Forces all requests to claude-minimax-m2.7.',
-    mappedModels: ['claude-minimax-m2.7'],
   },
   {
     value: 'claude-glm-5.1',
