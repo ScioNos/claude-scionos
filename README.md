@@ -1,6 +1,6 @@
 # Claude Code for RouterLab
 
-`claude-scionos` is a RouterLab launcher for the official Claude Code CLI. It keeps the normal Claude Code workflow, while adding guided onboarding, strategy routing, secure token storage, and a `doctor` command for client support.
+`claude-scionos` is a RouterLab launcher for the official Claude Code CLI. It keeps the normal Claude Code workflow, while adding guided onboarding, model strategy configuration, secure token storage, and a `doctor` command for client support.
 
 _[🇫🇷 Lire en français](./README.fr.md)_
 
@@ -8,12 +8,13 @@ _[🇫🇷 Lire en français](./README.fr.md)_
 
 - Guided launch for first-time users
 - `--strategy` to preselect a routing strategy
+- `--subagent-model` to keep the strategy default or force subagents to Haiku or GPT 5.4 mini
 - `--service llm` for invitation-only RouterLab LLM access
 - `--no-prompt` for automation and CI
 - `--list-strategies` to inspect available routes
 - `doctor` to diagnose local setup quickly
 - `auth login|status|change|logout|test` for secure token management
-- Local proxy only when a mapped strategy is selected
+- Direct Claude Code calls to RouterLab with native model environment variables
 
 ## Requirements
 
@@ -57,7 +58,10 @@ npx claude-scionos --strategy aws
 npx claude-scionos --service llm --strategy claude
 npx claude-scionos --service llm --strategy claude-gpt
 npx claude-scionos --service llm --strategy claude-gpt-special
-npx claude-scionos --service llm --strategy deepseek-v4-beta
+npx claude-scionos --service llm --strategy deepseek-v4
+npx claude-scionos --service llm --strategy claude-minimax-m2.7
+npx claude-scionos --service llm --strategy claude-qwen3.6-plus
+npx claude-scionos --strategy deepseek-v4 --subagent-model haiku
 npx claude-scionos --strategy aws --no-prompt -p "Summarize this repo"
 ```
 
@@ -67,22 +71,34 @@ npx claude-scionos --strategy aws --no-prompt -p "Summarize this repo"
 - `--service llm` switches the launcher to `https://llm.routerlab.ch`
 - `llm` is intended for invitation-only access
 - Tokens stored with `auth login --service llm` are kept separate from the default RouterLab token
-- `llm` currently exposes `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4-beta`, and `claude-glm-5.1`
-- `routerlab` also exposes `aws`, `claude-gpt`, `deepseek-v4-beta`, `claude-kimi-k2.6`, and `claude-glm-5.1`
+- `llm` currently exposes `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4`, `claude-minimax-m2.7`, `claude-qwen3.6-plus`, and `claude-glm-5.1`
+- `routerlab` also exposes `aws`, `claude-gpt`, `deepseek-v4`, `claude-kimi-k2.6`, and `claude-glm-5.1`
 
 ## Strategies
 
-- `default`: use Claude Code normally without the local proxy
-- `aws`: remap Claude model families to RouterLab AWS-backed Claude variants
-- `claude`: remap Claude model families on `--service llm` to the standard Claude variants `claude-haiku-4-5-20251001`, `claude-sonnet-4-6`, and `claude-opus-4-7`
-- `claude-gpt`: map Claude requests to the `claude-gpt` family
-  Opus requests map to `claude-gpt-5.5`, Sonnet requests map to `claude-gpt-5.4`, and Haiku requests map to `claude-gpt-5.4-mini`
-- `claude-gpt-special`: on `--service llm`, force all requests to `claude-gpt-5.4-sp`
-- `deepseek-v4-beta`: map Claude requests to `claude-deepseek-v4-pro` for opus or sonnet and `claude-deepseek-v4-flash` for haiku
-- `claude-kimi-k2.6`: force all requests to `claude-kimi-k2.6`
-- `claude-glm-5.1`: force all requests to `claude-glm-5.1`
+- `default`: use Claude Code normally without forcing model environment variables
+- `aws`: sets Claude Code model variables to RouterLab AWS-backed Claude variants
+- `claude`: on `--service llm`, sets model variables to `claude-haiku-4-5-20251001`, `claude-sonnet-4-6`, and `claude-opus-4-7`
+- `claude-gpt`: sets model variables to the GPT family
+  Opus uses `gpt-5.5`, Sonnet uses `gpt-5.4`, Haiku and subagents use `gpt-5.4-mini`
+- `claude-gpt-special`: on `--service llm`, uses `claude-gpt-5.4-sp` for Opus, Sonnet, Haiku, and subagents
+- `deepseek-v4`: uses `claude-deepseek-v4-pro` for Opus/Sonnet and `claude-deepseek-v4-flash` for Haiku/subagents
+- `claude-minimax-m2.7`: on `--service llm`, shown as `minimax-m2.7 beta` and uses `claude-minimax-m2.7` for Opus, Sonnet, Haiku, and subagents
+- `claude-qwen3.6-plus`: on `--service llm`, shown as `qwen3.6-plus beta` and uses `claude-qwen3.6-plus` for Opus, Sonnet, Haiku, and subagents
+- `claude-kimi-k2.6`: uses `claude-kimi-k2.6` for Opus, Sonnet, Haiku, and subagents
+- `claude-glm-5.1`: uses `claude-glm-5.1` for Opus, Sonnet, Haiku, and subagents
 
 Use `--list-strategies` to see the strategies available for the selected service and their live availability when a token is available.
+
+## Subagent model
+
+By default, each strategy keeps its own subagent model. You can override only Claude Code subagents without changing the main Opus, Sonnet, and Haiku model variables:
+
+- `--subagent-model default`: keep the strategy default
+- `--subagent-model haiku`: force subagents to `claude-haiku-4-5-20251001`
+- `--subagent-model gpt-5.4-mini`: force subagents to `gpt-5.4-mini`
+
+For example, `--strategy deepseek-v4` uses `claude-deepseek-v4-flash` for subagents by default. Adding `--subagent-model haiku` keeps the DeepSeek main model routing but sets `CLAUDE_CODE_SUBAGENT_MODEL=claude-haiku-4-5-20251001`.
 
 ## Token Handling
 
@@ -115,6 +131,7 @@ claude-scionos auth test
 
 - `--strategy <value>` skips the interactive strategy menu and selects the route directly
 - `--service <value>` switches between RouterLab targets. `routerlab` is the default and `llm` is invitation-only
+- `--subagent-model <default|haiku|gpt-5.4-mini>` selects only the Claude Code subagent model
 - `--no-prompt` disables every interactive question
 
 When `--no-prompt` is used, the launcher must already have a token from `ANTHROPIC_AUTH_TOKEN` or secure storage.
@@ -132,7 +149,7 @@ When `--no-prompt` is used, the launcher must already have a token from `ANTHROP
 
 ## Compatibility
 
-The wrapper forwards regular Claude Code flags and arguments. The local proxy is only started for mapped strategies. `default` launches Claude Code without the proxy layer.
+The wrapper forwards regular Claude Code flags and arguments. RouterLab is called directly by Claude Code; strategies are applied through `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL`, and, where needed, `CLAUDE_CODE_SUBAGENT_MODEL`.
 
 ## Troubleshooting
 
