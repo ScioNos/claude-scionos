@@ -10,12 +10,10 @@ const SERVICES = {
     availabilityLabel: 'RouterLab',
     tokenPromptLabel: 'RouterLab',
     baseUrl: 'https://routerlab.ch',
-    tokenHelpUrl: 'https://routerlab.ch/keys',
-    tokenHelpMessage: null,
     secureStorageAccount: 'routerlab-token',
     secureStorageLabel: 'RouterLab Token',
     secureStorageFileName: 'routerlab-token.secure.txt',
-    strategyValues: ['default', 'aws', 'claude-gpt', 'deepseek-v4-beta', 'claude-kimi-k2.6', 'claude-glm-5.1'],
+    strategyValues: ['default', 'aws', 'claude-gpt', 'deepseek-v4', 'claude-kimi-k2.6', 'claude-glm-5.1'],
   },
   llm: {
     value: 'llm',
@@ -23,24 +21,20 @@ const SERVICES = {
     availabilityLabel: 'RouterLab LLM',
     tokenPromptLabel: 'RouterLab LLM',
     baseUrl: 'https://llm.routerlab.ch',
-    tokenHelpUrl: null,
-    tokenHelpMessage: 'Use the invitation token provided for RouterLab LLM.',
     secureStorageAccount: 'routerlab-llm-token',
     secureStorageLabel: 'RouterLab LLM Token',
     secureStorageFileName: 'routerlab-llm-token.secure.txt',
-    strategyValues: ['claude', 'claude-gpt', 'claude-gpt-special', 'deepseek-v4-beta', 'claude-glm-5.1'],
+    strategyValues: ['claude', 'claude-gpt', 'claude-gpt-special', 'deepseek-v4', 'claude-minimax-m2.7', 'claude-qwen3.6-plus', 'claude-glm-5.1'],
   },
 };
 const DEFAULT_SERVICE = 'routerlab';
 const BASE_URL = SERVICES[DEFAULT_SERVICE].baseUrl;
-const TOKEN_HELP_URL = SERVICES[DEFAULT_SERVICE].tokenHelpUrl;
 const DEFAULT_ANTHROPIC_VERSION = '2023-06-01';
 const SECURE_STORAGE_SERVICE = 'claude-scionos';
 const WINDOWS_POWERSHELL_MODULE_PATHS = [
   'C:\\Program Files\\WindowsPowerShell\\Modules',
   'C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\Modules',
 ];
-const SECURE_STORAGE_ACCOUNT = SERVICES[DEFAULT_SERVICE].secureStorageAccount;
 const DEFAULT_CLAUDE_MODELS = [
   'claude-haiku-4-5-20251001',
   'claude-sonnet-4-6',
@@ -51,12 +45,49 @@ const AWS_CLAUDE_MODELS = [
   'aws-claude-sonnet-4-6',
   'aws-claude-opus-4-7',
 ];
+const OPENAI_GPT_MODELS = [
+  'gpt-5.5',
+  'gpt-5.4',
+  'gpt-5.4-mini',
+];
+const DEEPSEEK_V4_MODELS = [
+  'claude-deepseek-v4-pro',
+  'claude-deepseek-v4-flash',
+];
+const SUBAGENT_MODEL_CHOICES = {
+  default: null,
+  haiku: 'claude-haiku-4-5-20251001',
+  'gpt-5.4-mini': 'gpt-5.4-mini',
+};
+
+function createModelEnvironment({opus, sonnet, haiku, subagent = null}) {
+  const environment = {
+    ANTHROPIC_DEFAULT_OPUS_MODEL: opus,
+    ANTHROPIC_DEFAULT_SONNET_MODEL: sonnet,
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: haiku,
+  };
+
+  if (subagent) {
+    environment.CLAUDE_CODE_SUBAGENT_MODEL = subagent;
+  }
+
+  return environment;
+}
+
+function createSingleModelEnvironment(model) {
+  return createModelEnvironment({
+    opus: model,
+    sonnet: model,
+    haiku: model,
+    subagent: model,
+  });
+}
 
 const STRATEGIES = [
   {
     value: 'default',
     name: 'Claude Native',
-    description: 'Uses Claude natively without a local proxy.',
+    description: 'Uses Claude Code natively without forcing model environment variables.',
     selectionName: 'Claude Native',
     selectionDescription: 'Standard behavior. Claude decides which model to use.',
     requiredModels: DEFAULT_CLAUDE_MODELS,
@@ -64,80 +95,102 @@ const STRATEGIES = [
   {
     value: 'aws',
     name: 'Claude via AWS',
-    description: 'Maps Claude requests to AWS-backed Claude variants.',
+    description: 'Sets Claude Code model environment variables to AWS-backed Claude variants.',
     selectionName: '💸 Claude via AWS (-50%)',
-    selectionDescription: 'Map models to aws-claude-haiku, aws-claude-sonnet, aws-claude-opus.',
+    selectionDescription: 'Use aws-claude-haiku, aws-claude-sonnet, aws-claude-opus.',
     requiredModels: AWS_CLAUDE_MODELS,
-    mappedModels: AWS_CLAUDE_MODELS,
-  },
-  {
-    value: 'claude-glm-5',
-    name: 'GLM-5',
-    description: 'Forces all requests to claude-glm-5.',
-    selectionDescription: 'Forces all requests to claude-glm-5.',
-    mappedModels: ['claude-glm-5'],
-  },
-  {
-    value: 'claude-minimax-m2.5',
-    name: 'MiniMax M2.5',
-    description: 'Forces all requests to claude-minimax-m2.5.',
-    selectionDescription: 'Forces all requests to claude-minimax-m2.5.',
-    mappedModels: ['claude-minimax-m2.5'],
+    environment: createModelEnvironment({
+      opus: 'aws-claude-opus-4-7',
+      sonnet: 'aws-claude-sonnet-4-6',
+      haiku: 'aws-claude-haiku-4-5-20251001',
+      subagent: 'aws-claude-haiku-4-5-20251001',
+    }),
   },
   {
     value: 'claude',
     name: 'Claude',
-    description: 'Maps Claude requests to standard Claude variants via a local proxy.',
+    description: 'Sets Claude Code model environment variables to standard Claude variants.',
     selectionName: 'Claude',
-    selectionDescription: 'Map models to claude-haiku, claude-sonnet, claude-opus.',
+    selectionDescription: 'Use claude-haiku, claude-sonnet, claude-opus.',
     requiredModels: DEFAULT_CLAUDE_MODELS,
-    mappedModels: DEFAULT_CLAUDE_MODELS,
+    environment: createModelEnvironment({
+      opus: 'claude-opus-4-7',
+      sonnet: 'claude-sonnet-4-6',
+      haiku: 'claude-haiku-4-5-20251001',
+    }),
   },
   {
     value: 'claude-gpt',
     name: 'OpenAI GPT',
     selectionName: 'OpenAI GPT (5.5, 5.4, 5.4-mini)',
-    description: 'Maps Claude requests to the claude-gpt family. Opus 4.7 => claude-gpt-5.5, Sonnet 4.6 => claude-gpt-5.4, Haiku => claude-gpt-5.4-mini.',
-    selectionDescription: 'Opus 4.7 => claude-gpt-5.5, Sonnet 4.6 => claude-gpt-5.4, Haiku => claude-gpt-5.4-mini.',
+    description: 'Sets Claude Code model environment variables to the gpt family. Opus => gpt-5.5, Sonnet => gpt-5.4, Haiku => gpt-5.4-mini.',
+    selectionDescription: 'Opus => gpt-5.5, Sonnet => gpt-5.4, Haiku => gpt-5.4-mini.',
     aliases: ['claude-gpt-5.4'],
-    verificationModels: ['claude-gpt-5.4'],
+    requiredModels: OPENAI_GPT_MODELS,
+    environment: createModelEnvironment({
+      opus: 'gpt-5.5',
+      sonnet: 'gpt-5.4',
+      haiku: 'gpt-5.4-mini',
+      subagent: 'gpt-5.4-mini',
+    }),
   },
   {
     value: 'claude-gpt-special',
     name: 'OpenAI GPT special',
-    selectionName: 'OpenAI GPT special (only gpt-5.4)',
-    description: 'Forces all requests to claude-gpt-5.4-sp.',
-    selectionDescription: 'Forces all requests to claude-gpt-5.4-sp.',
-    mappedModels: ['claude-gpt-5.4-sp'],
+    selectionName: 'OpenAI GPT special (claude-gpt-5.4-sp)',
+    description: 'Sets all Claude Code model environment variables to claude-gpt-5.4-sp.',
+    selectionDescription: 'Uses claude-gpt-5.4-sp for all model aliases.',
+    aliases: ['claude-gpt-5.4-sp'],
+    requiredModels: ['claude-gpt-5.4-sp'],
+    environment: createSingleModelEnvironment('claude-gpt-5.4-sp'),
   },
   {
-    value: 'deepseek-v4-beta',
-    name: 'deepseek-v4 beta',
-    selectionName: 'deepseek-v4 beta',
-    description: 'Maps Claude requests to the deepseek-v4 family. Opus 4.7 => claude-deepseek-v4-pro, Sonnet 4.6 => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
-    selectionDescription: 'Opus 4.7 => claude-deepseek-v4-pro, Sonnet 4.6 => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
-    verificationModels: ['claude-deepseek-v4-pro', 'claude-deepseek-v4-flash'],
+    value: 'deepseek-v4',
+    name: 'deepseek-v4',
+    selectionName: 'deepseek-v4',
+    description: 'Sets Claude Code model environment variables to the deepseek-v4 family. Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
+    selectionDescription: 'Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
+    requiredModels: DEEPSEEK_V4_MODELS,
+    environment: createModelEnvironment({
+      opus: 'claude-deepseek-v4-pro',
+      sonnet: 'claude-deepseek-v4-pro',
+      haiku: 'claude-deepseek-v4-flash',
+      subagent: 'claude-deepseek-v4-flash',
+    }),
+  },
+  {
+    value: 'claude-minimax-m2.7',
+    name: 'minimax-m2.7 beta',
+    selectionName: 'minimax-m2.7 beta',
+    description: 'Sets all Claude Code model environment variables to claude-minimax-m2.7.',
+    selectionDescription: 'Uses claude-minimax-m2.7 for all model aliases.',
+    requiredModels: ['claude-minimax-m2.7'],
+    environment: createSingleModelEnvironment('claude-minimax-m2.7'),
   },
   {
     value: 'claude-qwen3.6-plus',
-    name: 'Qwen3.6 Plus',
-    description: 'Forces all requests to claude-qwen3.6-plus.',
-    selectionDescription: 'Forces all requests to claude-qwen3.6-plus.',
-    mappedModels: ['claude-qwen3.6-plus'],
+    name: 'qwen3.6-plus beta',
+    selectionName: 'qwen3.6-plus beta',
+    description: 'Sets all Claude Code model environment variables to claude-qwen3.6-plus.',
+    selectionDescription: 'Uses claude-qwen3.6-plus for all model aliases.',
+    requiredModels: ['claude-qwen3.6-plus'],
+    environment: createSingleModelEnvironment('claude-qwen3.6-plus'),
   },
   {
     value: 'claude-kimi-k2.6',
     name: 'Kimi K2.6',
-    description: 'Forces all requests to claude-kimi-k2.6.',
-    selectionDescription: 'Forces all requests to claude-kimi-k2.6.',
-    mappedModels: ['claude-kimi-k2.6'],
+    description: 'Sets all Claude Code model environment variables to claude-kimi-k2.6.',
+    selectionDescription: 'Uses claude-kimi-k2.6 for all model aliases.',
+    requiredModels: ['claude-kimi-k2.6'],
+    environment: createSingleModelEnvironment('claude-kimi-k2.6'),
   },
   {
     value: 'claude-glm-5.1',
     name: 'GLM-5.1',
-    description: 'Forces all requests to claude-glm-5.1.',
-    selectionDescription: 'Forces all requests to claude-glm-5.1.',
-    mappedModels: ['claude-glm-5.1'],
+    description: 'Sets all Claude Code model environment variables to claude-glm-5.1.',
+    selectionDescription: 'Uses claude-glm-5.1 for all model aliases.',
+    requiredModels: ['claude-glm-5.1'],
+    environment: createSingleModelEnvironment('claude-glm-5.1'),
   },
 ];
 
@@ -477,6 +530,35 @@ function getStrategyChoices(modelIds = [], serviceValue = DEFAULT_SERVICE) {
   }));
 }
 
+function normalizeSubagentModelChoice(subagentModelChoice = 'default') {
+  return subagentModelChoice?.trim()?.toLowerCase() || 'default';
+}
+
+function getSubagentModelOverride(subagentModelChoice = 'default') {
+  const normalizedChoice = normalizeSubagentModelChoice(subagentModelChoice);
+  if (!Object.hasOwn(SUBAGENT_MODEL_CHOICES, normalizedChoice)) {
+    throw new Error(`Unknown subagent model "${subagentModelChoice}". Supported values: default, haiku, gpt-5.4-mini.`);
+  }
+
+  return SUBAGENT_MODEL_CHOICES[normalizedChoice];
+}
+
+function getStrategyEnvironment(strategyValue, serviceValue = DEFAULT_SERVICE, options = {}) {
+  const strategy = findStrategy(strategyValue, serviceValue);
+  if (!strategy) {
+    throw new Error(`Unknown strategy "${strategyValue}" for service "${serviceValue}"`);
+  }
+
+  const environment = {...(strategy.environment ?? {})};
+  const subagentModelOverride = getSubagentModelOverride(options.subagentModel);
+
+  if (subagentModelOverride) {
+    environment.CLAUDE_CODE_SUBAGENT_MODEL = subagentModelOverride;
+  }
+
+  return environment;
+}
+
 function getSecureStorageBackend() {
   if (process.platform === 'win32') {
     return {supported: true, backend: 'Windows DPAPI'};
@@ -736,11 +818,12 @@ export {
   DEFAULT_SERVICE,
   DEFAULT_ANTHROPIC_VERSION,
   AWS_CLAUDE_MODELS,
-  SECURE_STORAGE_ACCOUNT,
+  OPENAI_GPT_MODELS,
+  DEEPSEEK_V4_MODELS,
+  SUBAGENT_MODEL_CHOICES,
   SECURE_STORAGE_SERVICE,
   SERVICES,
   STRATEGIES,
-  TOKEN_HELP_URL,
   assessStrategy,
   assessStrategyLaunch,
   canProceedWithValidation,
@@ -752,6 +835,8 @@ export {
   getServiceStrategies,
   getStoredToken,
   getStoredTokenStatus,
+  getSubagentModelOverride,
+  getStrategyEnvironment,
   hasExploitableModelIds,
   getStrategyChoices,
   hasVerifiedModelIds,

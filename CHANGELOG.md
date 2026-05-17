@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.0] - 2026-05-17
+
+### Added
+- **Native Claude Code Model Environment**: Configure RouterLab strategies through `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL`, and `CLAUDE_CODE_SUBAGENT_MODEL` instead of routing through a local proxy.
+- **Subagent Override**: Added `--subagent-model <default|haiku|gpt-5.4-mini>` and `SCIONOS_SUBAGENT_MODEL` so users can override only the Claude Code subagent model.
+- **LLM Beta Strategies**: Added `claude-minimax-m2.7` and `claude-qwen3.6-plus` to `--service llm`, displayed as `minimax-m2.7 beta` and `qwen3.6-plus beta`.
+
+### Changed
+- **Breaking Runtime Architecture**: Removed the local proxy path entirely. Claude Code now calls RouterLab or RouterLab LLM directly.
+- **Strategy Model IDs**: Updated `claude-gpt-special` to use the real `claude-gpt-5.4-sp` model for Opus, Sonnet, Haiku, and subagents.
+- **DeepSeek Strategy Name**: Kept only `deepseek-v4` as the public strategy name and removed the old `deepseek-v4-beta` alias.
+- **Documentation**: Updated the English and French READMEs to describe the native Claude Code environment-variable flow and current strategy lists.
+- **Dependencies**: Updated development dependencies and refreshed the lockfile.
+
+### Removed
+- **Local Proxy Implementation**: Removed `src/proxy.js`, proxy-specific tests, proxy cleanup code, and obsolete proxy documentation.
+- **Obsolete Project Files**: Removed the stale audit report and ignored local cache/worktree directories from the working tree.
+- **Dead Strategy Entries**: Removed unused strategy definitions for `claude-glm-5` and `claude-minimax-m2.5`.
+
 ## [4.6.0] - 2026-05-09
 
 ### Changed
@@ -384,6 +403,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automatic credential cleanup on exit
 - Environment variable isolation
 
+[5.0.0]: https://github.com/ScioNos/claude-scionos/compare/v4.6.0...v5.0.0
+[4.6.0]: https://github.com/ScioNos/claude-scionos/compare/v4.5.0...v4.6.0
 [4.5.0]: https://github.com/ScioNos/claude-scionos/compare/v4.4.0...v4.5.0
 [4.4.0]: https://github.com/ScioNos/claude-scionos/compare/v4.3.5...v4.4.0
 [4.3.5]: https://github.com/ScioNos/claude-scionos/compare/v4.3.4...v4.3.5

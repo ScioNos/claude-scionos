@@ -41,6 +41,8 @@ import {
     getStoredToken,
     getStoredTokenStatus,
     getStrategyChoices,
+    getStrategyEnvironment,
+    getSubagentModelOverride,
     hasVerifiedModelIds,
     listStrategies,
     resolveServiceBaseUrl,
@@ -48,7 +50,6 @@ import {
     validateToken,
     validateTokenFormat
 } from './src/routerlab.js';
-import { startProxyServer } from './src/proxy.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('./package.json');
@@ -106,19 +107,6 @@ function resolveProcessExitCode(code, signal) {
     return 1;
 }
 
-function createCleanupOnce(cleanup) {
-    let cleaned = false;
-
-    return () => {
-        if (cleaned) {
-            return;
-        }
-
-        cleaned = true;
-        cleanup();
-    };
-}
-
 // --- UTILS ---
 
 function showBanner() {
@@ -162,9 +150,10 @@ function showHelp() {
     console.log(chalk.gray("Flags"));
     console.log(`  ${chalk.cyan("--strategy <value>")}    Preselect a strategy without opening the menu`);
     console.log(`  ${chalk.cyan(`--service <${supportedServices}>`)}  Select the RouterLab access target (${chalk.white("llm")} is invitation-only)`);
+    console.log(`  ${chalk.cyan("--subagent-model <default|haiku|gpt-5.4-mini>")}  Override the Claude Code subagent model`);
     console.log(`  ${chalk.cyan("--no-prompt")}           Do not ask any interactive question`);
     console.log(`  ${chalk.cyan("--list-strategies")}     List strategies and availability`);
-    console.log(`  ${chalk.cyan("--scionos-debug")}       Show proxy and launch diagnostics`);
+    console.log(`  ${chalk.cyan("--scionos-debug")}       Show launch diagnostics`);
     console.log("");
     console.log(chalk.gray("Examples"));
     console.log(`  ${chalk.cyan("claude-scionos --strategy aws")}`);
@@ -221,6 +210,10 @@ function normalizeStrategyValue(strategy) {
     return strategy?.trim() || null;
 }
 
+function normalizeSubagentModelValue(subagentModel) {
+    return subagentModel?.trim()?.toLowerCase() || 'default';
+}
+
 function normalizeServiceValue(service) {
     return service?.trim()?.toLowerCase() || DEFAULT_SERVICE;
 }
@@ -263,6 +256,7 @@ function parseWrapperArgs(argv) {
         noPrompt: false,
         service: normalizeServiceValue(process.env.SCIONOS_SERVICE),
         strategy: null,
+        subagentModel: normalizeSubagentModelValue(process.env.SCIONOS_SUBAGENT_MODEL),
         version: false
     };
 
@@ -308,6 +302,12 @@ function parseWrapperArgs(argv) {
             continue;
         }
 
+        if (arg === '--subagent-model') {
+            parsed.subagentModel = normalizeSubagentModelValue(getRequiredOptionValue(argv, index, '--subagent-model'));
+            index += 1;
+            continue;
+        }
+
         if (arg.startsWith('--strategy=')) {
             parsed.strategy = normalizeStrategyValue(getRequiredInlineOptionValue(arg.slice('--strategy='.length), '--strategy'));
             continue;
@@ -315,6 +315,11 @@ function parseWrapperArgs(argv) {
 
         if (arg.startsWith('--service=')) {
             parsed.service = normalizeServiceValue(getRequiredInlineOptionValue(arg.slice('--service='.length), '--service'));
+            continue;
+        }
+
+        if (arg.startsWith('--subagent-model=')) {
+            parsed.subagentModel = normalizeSubagentModelValue(getRequiredInlineOptionValue(arg.slice('--subagent-model='.length), '--subagent-model'));
             continue;
         }
 
@@ -480,6 +485,18 @@ async function resolveLaunchToken(noPrompt, serviceConfig) {
     };
 }
 
+function buildClaudeLaunchEnvironment(token, serviceConfig, strategyValue, options = {}) {
+    return {
+        ...process.env,
+        ANTHROPIC_BASE_URL: resolveServiceBaseUrl(serviceConfig.value),
+        ANTHROPIC_AUTH_TOKEN: token,
+        ANTHROPIC_API_KEY: "",
+        ...getStrategyEnvironment(strategyValue, serviceConfig.value, {
+            subagentModel: options.subagentModel
+        })
+    };
+}
+
 async function resolveStrategyChoice(parsed, modelIds, serviceConfig) {
     const finalizeChoice = (selected) => {
         const selectedLaunchReadiness = assessStrategyLaunch(selected, modelIds, serviceConfig.value);
@@ -545,6 +562,38 @@ async function resolveStrategyChoice(parsed, modelIds, serviceConfig) {
     });
 
     return finalizeChoice(selected);
+}
+
+async function resolveSubagentModelChoice(parsed) {
+    if (parsed.subagentModel !== 'default') {
+        getSubagentModelOverride(parsed.subagentModel);
+        return parsed.subagentModel;
+    }
+
+    if (parsed.noPrompt) {
+        return 'default';
+    }
+
+    return select({
+        message: 'Select Subagent Model:',
+        choices: [
+            {
+                name: 'Strategy default',
+                value: 'default',
+                description: 'Use the subagent model defined by the selected strategy.',
+            },
+            {
+                name: 'Claude Haiku',
+                value: 'haiku',
+                description: 'Force Claude Code subagents to claude-haiku-4-5-20251001.',
+            },
+            {
+                name: 'GPT 5.4 mini',
+                value: 'gpt-5.4-mini',
+                description: 'Force Claude Code subagents to gpt-5.4-mini.',
+            },
+        ],
+    });
 }
 
 function showStrategies(modelIds = null, serviceConfig) {
@@ -766,41 +815,18 @@ async function main() {
     }
 
     const modelChoice = await resolveStrategyChoice(parsed, validation.models, serviceConfig);
-    let finalBaseUrl = resolveServiceBaseUrl(serviceConfig.value);
-    let proxyServer = null;
-
-    if (modelChoice !== 'default') {
-        if (interactive) {
-            console.log(chalk.magenta(`\n🔮 Starting Local Proxy to map models to ${chalk.bold(modelChoice)}...`));
-        }
-
-        const proxyInfo = await startProxyServer(modelChoice, token, {
-            availableModels: validation.models,
-            baseUrl: resolveServiceBaseUrl(serviceConfig.value),
-            debug: isDebug,
-            onDebug: (message) => console.log(chalk.yellow(message)),
-            onError: (message) => console.error(chalk.red(message))
-        });
-        proxyServer = proxyInfo.server;
-        finalBaseUrl = proxyInfo.url; // e.g. http://127.0.0.1:54321
-        if (interactive && isDebug) console.log(chalk.gray(`✓ Proxy listening on ${finalBaseUrl}`));
-        if (interactive && isDebug && !proxyInfo.authenticated) {
-            console.log(chalk.yellow('WARN Proxy authentication is not enabled because Claude Code header injection is not verified; binding remains limited to 127.0.0.1.'));
-        }
-    }
-
-    const env = {
-        ...process.env,
-        ANTHROPIC_BASE_URL: finalBaseUrl,
-        ANTHROPIC_AUTH_TOKEN: token,
-        ANTHROPIC_API_KEY: "" // Force empty
-    };
+    const subagentModelChoice = await resolveSubagentModelChoice(parsed);
+    const finalBaseUrl = resolveServiceBaseUrl(serviceConfig.value);
+    const env = buildClaudeLaunchEnvironment(token, serviceConfig, modelChoice, {
+        subagentModel: subagentModelChoice
+    });
 
     if (interactive) {
         showSection('Launch Summary', [
             `${chalk.white('Service:')} ${serviceConfig.label}`,
             `${chalk.white('Token source:')} ${formatTokenSource(source)}`,
             `${chalk.white('Strategy:')} ${modelChoice}`,
+            `${chalk.white('Subagent model:')} ${subagentModelChoice}`,
             `${chalk.white('Endpoint:')} ${finalBaseUrl}`,
             `${chalk.white('Mode:')} ${parsed.noPrompt ? 'non-interactive' : 'guided'}`
         ]);
@@ -813,20 +839,11 @@ async function main() {
         shell: shouldSpawnWithShell(claudeStatus.cliPath)
     });
 
-    const cleanup = createCleanupOnce(() => {
-        if (proxyServer) {
-            if (interactive && isDebug) console.log(chalk.gray('\nStopping proxy server...'));
-            proxyServer.close();
-        }
-    });
-
     child.on('exit', (code, signal) => {
-        cleanup();
         process.exit(resolveProcessExitCode(code, signal));
     });
 
     child.on('error', (err) => {
-        cleanup();
         console.error(chalk.red(`\n❌ Error launching Claude CLI:`));
         if (err.code === 'ENOENT') {
             console.error(chalk.yellow(`   Executable not found. Try 'npm install -g @anthropic-ai/claude-code'`));
@@ -839,12 +856,11 @@ async function main() {
     });
 
     process.on('SIGINT', () => {
-        // Claude handles SIGINT; we keep the wrapper alive for cleanup on child exit.
+        // Claude handles SIGINT; the wrapper stays alive until the child exits.
     });
 
     process.on('SIGTERM', () => {
         if (child) child.kill('SIGTERM');
-        cleanup();
         process.exit(resolveProcessExitCode(null, 'SIGTERM'));
     });
 }
@@ -859,8 +875,8 @@ if (isEntrypoint) {
 }
 
 export {
+    buildClaudeLaunchEnvironment,
     canProceedWithValidation,
-    createCleanupOnce,
     installClaudeCode,
     main,
     normalizeEntrypointPath,
