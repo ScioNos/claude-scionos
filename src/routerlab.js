@@ -13,7 +13,7 @@ const SERVICES = {
     secureStorageAccount: 'routerlab-token',
     secureStorageLabel: 'RouterLab Token',
     secureStorageFileName: 'routerlab-token.secure.txt',
-    strategyValues: ['default', 'aws', 'claude-gpt', 'deepseek-v4', 'claude-kimi-k2.6', 'claude-glm-5.1'],
+    strategyValues: ['default', 'aws', 'claude-gpt', 'deepseek-v4', 'claude-kimi-k2.6', 'glm-5.1'],
   },
   llm: {
     value: 'llm',
@@ -24,7 +24,7 @@ const SERVICES = {
     secureStorageAccount: 'routerlab-llm-token',
     secureStorageLabel: 'RouterLab LLM Token',
     secureStorageFileName: 'routerlab-llm-token.secure.txt',
-    strategyValues: ['claude', 'claude-gpt', 'claude-gpt-special', 'deepseek-v4', 'claude-minimax-m2.7', 'claude-qwen3.6-plus', 'claude-glm-5.1'],
+    strategyValues: ['claude', 'claude-gpt', 'claude-gpt-special', 'deepseek-v4', 'minimax-m2.7', 'glm-5.1'],
   },
 };
 const DEFAULT_SERVICE = 'routerlab';
@@ -40,24 +40,36 @@ const DEFAULT_CLAUDE_MODELS = [
   'claude-sonnet-4-6',
   'claude-opus-4-7',
 ];
+const LLM_CLAUDE_MODELS = [
+  'claude-opus-4-7',
+  'claude-opus-4-6',
+  'claude-sonnet-4-6',
+];
+const LLM_SUBAGENT_MODEL = 'claude-sonnet-4-6';
 const AWS_CLAUDE_MODELS = [
   'aws-claude-haiku-4-5-20251001',
   'aws-claude-sonnet-4-6',
   'aws-claude-opus-4-7',
 ];
 const OPENAI_GPT_MODELS = [
-  'gpt-5.5',
-  'gpt-5.4',
-  'gpt-5.4-mini',
+  'claude-gpt-5.5',
+  'claude-gpt-5.4',
+  'claude-gpt-5.4-mini',
 ];
 const DEEPSEEK_V4_MODELS = [
   'claude-deepseek-v4-pro',
   'claude-deepseek-v4-flash',
 ];
+const LLM_DEEPSEEK_V4_MODELS = DEEPSEEK_V4_MODELS;
 const SUBAGENT_MODEL_CHOICES = {
   default: null,
   haiku: 'claude-haiku-4-5-20251001',
-  'gpt-5.4-mini': 'gpt-5.4-mini',
+  'gpt-5.4-mini': 'claude-gpt-5.4-mini',
+};
+const LLM_SUBAGENT_MODEL_CHOICES = {
+  default: null,
+  'gpt-5.4-mini': 'claude-gpt-5.4-mini',
+  'claude-deepseek-v4-flash': 'claude-deepseek-v4-flash',
 };
 
 function createModelEnvironment({opus, sonnet, haiku, subagent = null}) {
@@ -123,24 +135,24 @@ const STRATEGIES = [
     value: 'claude-gpt',
     name: 'OpenAI GPT',
     selectionName: 'OpenAI GPT (5.5, 5.4, 5.4-mini)',
-    description: 'Sets Claude Code model environment variables to the gpt family. Opus => gpt-5.5, Sonnet => gpt-5.4, Haiku => gpt-5.4-mini.',
-    selectionDescription: 'Opus => gpt-5.5, Sonnet => gpt-5.4, Haiku => gpt-5.4-mini.',
+    description: 'Sets Claude Code model environment variables to the claude-gpt family. Opus => claude-gpt-5.5, Sonnet => claude-gpt-5.4, Haiku => claude-gpt-5.4-mini.',
+    selectionDescription: 'Opus => claude-gpt-5.5, Sonnet => claude-gpt-5.4, Haiku => claude-gpt-5.4-mini.',
     aliases: ['claude-gpt-5.4'],
     requiredModels: OPENAI_GPT_MODELS,
     environment: createModelEnvironment({
-      opus: 'gpt-5.5',
-      sonnet: 'gpt-5.4',
-      haiku: 'gpt-5.4-mini',
-      subagent: 'gpt-5.4-mini',
+      opus: 'claude-gpt-5.5',
+      sonnet: 'claude-gpt-5.4',
+      haiku: 'claude-gpt-5.4-mini',
+      subagent: 'claude-gpt-5.4-mini',
     }),
   },
   {
     value: 'claude-gpt-special',
-    name: 'OpenAI GPT special',
-    selectionName: 'OpenAI GPT special (claude-gpt-5.4-sp)',
+    name: 'OpenAI GPT special price, not always available',
+    selectionName: 'OpenAI GPT special price, not always available',
     description: 'Sets all Claude Code model environment variables to claude-gpt-5.4-sp.',
     selectionDescription: 'Uses claude-gpt-5.4-sp for all model aliases.',
-    aliases: ['claude-gpt-5.4-sp'],
+    aliases: ['gpt-5.4-sp'],
     requiredModels: ['claude-gpt-5.4-sp'],
     environment: createSingleModelEnvironment('claude-gpt-5.4-sp'),
   },
@@ -148,7 +160,7 @@ const STRATEGIES = [
     value: 'deepseek-v4',
     name: 'deepseek-v4',
     selectionName: 'deepseek-v4',
-    description: 'Sets Claude Code model environment variables to the deepseek-v4 family. Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
+    description: 'Sets Claude Code model environment variables to the claude-deepseek-v4 family. Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
     selectionDescription: 'Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
     requiredModels: DEEPSEEK_V4_MODELS,
     environment: createModelEnvironment({
@@ -159,18 +171,18 @@ const STRATEGIES = [
     }),
   },
   {
-    value: 'claude-minimax-m2.7',
-    name: 'minimax-m2.7 beta',
-    selectionName: 'minimax-m2.7 beta',
+    value: 'minimax-m2.7',
+    name: 'minimax-m2.7',
+    selectionName: 'minimax-m2.7',
     description: 'Sets all Claude Code model environment variables to claude-minimax-m2.7.',
     selectionDescription: 'Uses claude-minimax-m2.7 for all model aliases.',
     requiredModels: ['claude-minimax-m2.7'],
     environment: createSingleModelEnvironment('claude-minimax-m2.7'),
   },
   {
-    value: 'claude-qwen3.6-plus',
-    name: 'qwen3.6-plus beta',
-    selectionName: 'qwen3.6-plus beta',
+    value: 'qwen3.6-plus',
+    name: 'qwen3.6-plus',
+    selectionName: 'qwen3.6-plus',
     description: 'Sets all Claude Code model environment variables to claude-qwen3.6-plus.',
     selectionDescription: 'Uses claude-qwen3.6-plus for all model aliases.',
     requiredModels: ['claude-qwen3.6-plus'],
@@ -185,8 +197,8 @@ const STRATEGIES = [
     environment: createSingleModelEnvironment('claude-kimi-k2.6'),
   },
   {
-    value: 'claude-glm-5.1',
-    name: 'GLM-5.1',
+    value: 'glm-5.1',
+    name: 'glm-5.1',
     description: 'Sets all Claude Code model environment variables to claude-glm-5.1.',
     selectionDescription: 'Uses claude-glm-5.1 for all model aliases.',
     requiredModels: ['claude-glm-5.1'],
@@ -348,7 +360,59 @@ function getServiceStrategies(serviceValue = DEFAULT_SERVICE) {
   }
 
   return service.strategyValues
-    .map((strategyValue) => STRATEGIES.find((strategy) => strategy.value === strategyValue) ?? null)
+    .map((strategyValue) => {
+      const strategy = STRATEGIES.find((entry) => entry.value === strategyValue) ?? null;
+      if (service.value === 'llm' && strategy?.value === 'claude') {
+        return {
+          ...strategy,
+          selectionDescription: 'Use claude-opus-4-7, claude-opus-4-6, claude-sonnet-4-6.',
+          requiredModels: LLM_CLAUDE_MODELS,
+          environment: createModelEnvironment({
+            opus: 'claude-opus-4-7',
+            sonnet: 'claude-sonnet-4-6',
+            haiku: 'claude-opus-4-6',
+            subagent: LLM_SUBAGENT_MODEL,
+          }),
+        };
+      }
+
+      if (service.value === 'llm' && strategy?.value === 'deepseek-v4') {
+        return {
+          ...strategy,
+          description: 'Sets Claude Code model environment variables to the claude-deepseek-v4 family. Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
+          selectionDescription: 'Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
+          requiredModels: LLM_DEEPSEEK_V4_MODELS,
+          environment: createModelEnvironment({
+            opus: 'claude-deepseek-v4-pro',
+            sonnet: 'claude-deepseek-v4-pro',
+            haiku: 'claude-deepseek-v4-flash',
+            subagent: 'claude-deepseek-v4-flash',
+          }),
+        };
+      }
+
+      if (service.value === 'llm' && strategy?.value === 'minimax-m2.7') {
+        return {
+          ...strategy,
+          description: 'Sets all Claude Code model environment variables to claude-minimax-m2.7.',
+          selectionDescription: 'Uses claude-minimax-m2.7 for all model aliases.',
+          requiredModels: ['claude-minimax-m2.7'],
+          environment: createSingleModelEnvironment('claude-minimax-m2.7'),
+        };
+      }
+
+      if (service.value === 'llm' && strategy?.value === 'glm-5.1') {
+        return {
+          ...strategy,
+          description: 'Sets all Claude Code model environment variables to claude-glm-5.1.',
+          selectionDescription: 'Uses claude-glm-5.1 for all model aliases.',
+          requiredModels: ['claude-glm-5.1'],
+          environment: createSingleModelEnvironment('claude-glm-5.1'),
+        };
+      }
+
+      return strategy;
+    })
     .filter(Boolean);
 }
 
@@ -357,7 +421,7 @@ function normalizeStrategyValue(strategyValue) {
     return 'claude-gpt';
   }
 
-  if (strategyValue === 'claude-gpt-5.4-sp') {
+  if (strategyValue === 'gpt-5.4-sp') {
     return 'claude-gpt-special';
   }
 
@@ -534,13 +598,21 @@ function normalizeSubagentModelChoice(subagentModelChoice = 'default') {
   return subagentModelChoice?.trim()?.toLowerCase() || 'default';
 }
 
-function getSubagentModelOverride(subagentModelChoice = 'default') {
+function getSubagentModelChoices(serviceValue = DEFAULT_SERVICE) {
+  return normalizeServiceValue(serviceValue) === 'llm'
+    ? LLM_SUBAGENT_MODEL_CHOICES
+    : SUBAGENT_MODEL_CHOICES;
+}
+
+function getSubagentModelOverride(subagentModelChoice = 'default', serviceValue = DEFAULT_SERVICE) {
   const normalizedChoice = normalizeSubagentModelChoice(subagentModelChoice);
-  if (!Object.hasOwn(SUBAGENT_MODEL_CHOICES, normalizedChoice)) {
-    throw new Error(`Unknown subagent model "${subagentModelChoice}". Supported values: default, haiku, gpt-5.4-mini.`);
+  const choices = getSubagentModelChoices(serviceValue);
+  if (!Object.hasOwn(choices, normalizedChoice)) {
+    const supportedValues = Object.keys(choices).join(', ');
+    throw new Error(`Unknown subagent model "${subagentModelChoice}". Supported values: ${supportedValues}.`);
   }
 
-  return SUBAGENT_MODEL_CHOICES[normalizedChoice];
+  return choices[normalizedChoice];
 }
 
 function getStrategyEnvironment(strategyValue, serviceValue = DEFAULT_SERVICE, options = {}) {
@@ -550,7 +622,11 @@ function getStrategyEnvironment(strategyValue, serviceValue = DEFAULT_SERVICE, o
   }
 
   const environment = {...(strategy.environment ?? {})};
-  const subagentModelOverride = getSubagentModelOverride(options.subagentModel);
+  const normalizedServiceValue = normalizeServiceValue(serviceValue);
+  const normalizedStrategyValue = normalizeStrategyValue(strategyValue);
+  const subagentModelOverride = normalizedServiceValue === 'llm' && normalizedStrategyValue === 'claude'
+    ? LLM_SUBAGENT_MODEL
+    : getSubagentModelOverride(options.subagentModel, normalizedServiceValue);
 
   if (subagentModelOverride) {
     environment.CLAUDE_CODE_SUBAGENT_MODEL = subagentModelOverride;
@@ -815,12 +891,15 @@ function getStoredTokenStatus(serviceValue = DEFAULT_SERVICE) {
 export {
   BASE_URL,
   DEFAULT_CLAUDE_MODELS,
+  LLM_CLAUDE_MODELS,
   DEFAULT_SERVICE,
   DEFAULT_ANTHROPIC_VERSION,
   AWS_CLAUDE_MODELS,
   OPENAI_GPT_MODELS,
   DEEPSEEK_V4_MODELS,
+  LLM_DEEPSEEK_V4_MODELS,
   SUBAGENT_MODEL_CHOICES,
+  LLM_SUBAGENT_MODEL_CHOICES,
   SECURE_STORAGE_SERVICE,
   SERVICES,
   STRATEGIES,
