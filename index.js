@@ -564,9 +564,13 @@ async function resolveStrategyChoice(parsed, modelIds, serviceConfig) {
     return finalizeChoice(selected);
 }
 
-async function resolveSubagentModelChoice(parsed) {
+async function resolveSubagentModelChoice(parsed, serviceConfig, strategyValue) {
+    if (serviceConfig?.value === 'llm' && strategyValue === 'claude') {
+        return 'claude-sonnet-4-6';
+    }
+
     if (parsed.subagentModel !== 'default') {
-        getSubagentModelOverride(parsed.subagentModel);
+        getSubagentModelOverride(parsed.subagentModel, serviceConfig?.value);
         return parsed.subagentModel;
     }
 
@@ -574,9 +578,20 @@ async function resolveSubagentModelChoice(parsed) {
         return 'default';
     }
 
-    return select({
-        message: 'Select Subagent Model:',
-        choices: [
+    const choices = serviceConfig?.value === 'llm'
+        ? [
+            {
+                name: 'GPT 5.4 mini',
+                value: 'gpt-5.4-mini',
+                description: 'Force Claude Code subagents to gpt-5.4-mini.',
+            },
+            {
+                name: 'Claude DeepSeek V4 flash',
+                value: 'claude-deepseek-v4-flash',
+                description: 'Force Claude Code subagents to claude-deepseek-v4-flash.',
+            },
+        ]
+        : [
             {
                 name: 'Strategy default',
                 value: 'default',
@@ -592,7 +607,11 @@ async function resolveSubagentModelChoice(parsed) {
                 value: 'gpt-5.4-mini',
                 description: 'Force Claude Code subagents to gpt-5.4-mini.',
             },
-        ],
+        ];
+
+    return select({
+        message: 'Select Subagent Model:',
+        choices,
     });
 }
 
@@ -815,7 +834,7 @@ async function main() {
     }
 
     const modelChoice = await resolveStrategyChoice(parsed, validation.models, serviceConfig);
-    const subagentModelChoice = await resolveSubagentModelChoice(parsed);
+    const subagentModelChoice = await resolveSubagentModelChoice(parsed, serviceConfig, modelChoice);
     const finalBaseUrl = resolveServiceBaseUrl(serviceConfig.value);
     const env = buildClaudeLaunchEnvironment(token, serviceConfig, modelChoice, {
         subagentModel: subagentModelChoice

@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.0] - 2026-05-23
+
+### Added
+- **RouterLab LLM Claude Strategy**: Added the `claude` strategy on `--service llm` with Opus `claude-opus-4-7`, Haiku `claude-opus-4-6`, Sonnet `claude-sonnet-4-6`, and forced subagents on `claude-sonnet-4-6`.
+- **RouterLab LLM Strategy Coverage**: Exposed `deepseek-v4`, `minimax-m2.7`, and `glm-5.1` on `--service llm` with their current model mappings.
+- **LLM Subagent Choices**: On `--service llm`, non-Claude strategies now ask for either `gpt-5.4-mini` or `claude-deepseek-v4-flash` as the subagent model.
+
+### Changed
+- **Readable Strategy Names**: Kept public strategy names concise (`deepseek-v4`, `minimax-m2.7`, `glm-5.1`) while documenting the underlying `claude-*` model IDs used when a route maps to Claude-style or OpenAI-style targets.
+- **GPT Strategy Targets**: Updated GPT routes to use `claude-gpt-5.5`, `claude-gpt-5.4`, `claude-gpt-5.4-mini`, and `claude-gpt-5.4-sp` in Claude Code model environment variables.
+- **OpenAI GPT Special Label**: Renamed the interactive label to `OpenAI GPT special price, not always available`.
+- **Documentation**: Updated the English and French READMEs to show the final 5.1.0 strategy lineup, model mappings, and service-specific subagent choices.
+- **Dependencies**: Updated development dependencies and refreshed the lockfile.
+
+### Removed
+- **RouterLab LLM Qwen Route**: Removed `qwen3.6-plus` from the `--service llm` strategy choices.
+
 ## [5.0.0] - 2026-05-17
 
 ### Added

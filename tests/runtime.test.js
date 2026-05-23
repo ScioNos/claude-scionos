@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { assessStrategy, assessStrategyLaunch, DEFAULT_CLAUDE_MODELS, AWS_CLAUDE_MODELS, OPENAI_GPT_MODELS, DEEPSEEK_V4_MODELS, fetchModels, getFallbackStrategy, getServiceConfig, getStrategyChoices, getStrategyEnvironment, hasExploitableModelIds, resolveServiceBaseUrl, validateTokenFormat } from '../src/routerlab.js';
+import { assessStrategy, assessStrategyLaunch, DEFAULT_CLAUDE_MODELS, LLM_CLAUDE_MODELS, AWS_CLAUDE_MODELS, OPENAI_GPT_MODELS, LLM_DEEPSEEK_V4_MODELS, fetchModels, getFallbackStrategy, getServiceConfig, getStrategyChoices, getStrategyEnvironment, getSubagentModelOverride, hasExploitableModelIds, resolveServiceBaseUrl, validateTokenFormat } from '../src/routerlab.js';
 import { buildClaudeLaunchEnvironment, normalizeEntrypointPath, parseWrapperArgs, resolveLaunchToken, resolveProcessExitCode, shouldSpawnWithShell } from '../index.js';
 
 describe('strategy environment mapping', () => {
@@ -18,27 +18,28 @@ describe('strategy environment mapping', () => {
     });
   });
 
-  it('sets llm Claude model variables without forcing subagents', () => {
+  it('sets llm Claude model variables and forces Sonnet subagents', () => {
     expect(getStrategyEnvironment('claude', 'llm')).toEqual({
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-4-7',
       ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-sonnet-4-6',
-      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-4-5-20251001',
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-opus-4-6',
+      CLAUDE_CODE_SUBAGENT_MODEL: 'claude-sonnet-4-6',
     });
   });
 
   it('sets OpenAI GPT model variables and keeps legacy aliases canonical', () => {
     const expected = {
-      ANTHROPIC_DEFAULT_OPUS_MODEL: 'gpt-5.5',
-      ANTHROPIC_DEFAULT_SONNET_MODEL: 'gpt-5.4',
-      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'gpt-5.4-mini',
-      CLAUDE_CODE_SUBAGENT_MODEL: 'gpt-5.4-mini',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-gpt-5.5',
+      ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-gpt-5.4',
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-gpt-5.4-mini',
+      CLAUDE_CODE_SUBAGENT_MODEL: 'claude-gpt-5.4-mini',
     };
 
     expect(getStrategyEnvironment('claude-gpt')).toEqual(expected);
     expect(getStrategyEnvironment('claude-gpt-5.4')).toEqual(expected);
   });
 
-  it('sets OpenAI GPT special model variables and keeps legacy aliases canonical', () => {
+  it('sets OpenAI GPT special model variables and keeps the model alias canonical', () => {
     const expected = {
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-gpt-5.4-sp',
       ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-gpt-5.4-sp',
@@ -47,7 +48,7 @@ describe('strategy environment mapping', () => {
     };
 
     expect(getStrategyEnvironment('claude-gpt-special', 'llm')).toEqual(expected);
-    expect(getStrategyEnvironment('claude-gpt-5.4-sp', 'llm')).toEqual(expected);
+    expect(getStrategyEnvironment('gpt-5.4-sp', 'llm')).toEqual(expected);
   });
 
   it('sets deepseek-v4 model variables with flash for subagents', () => {
@@ -73,8 +74,8 @@ describe('strategy environment mapping', () => {
     })).toMatchObject({
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-4-7',
       ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-sonnet-4-6',
-      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-haiku-4-5-20251001',
-      CLAUDE_CODE_SUBAGENT_MODEL: 'gpt-5.4-mini',
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-opus-4-6',
+      CLAUDE_CODE_SUBAGENT_MODEL: 'claude-sonnet-4-6',
     });
   });
 
@@ -84,6 +85,13 @@ describe('strategy environment mapping', () => {
     })).toThrow('Unknown subagent model "opus"');
   });
 
+  it('restricts llm subagent overrides to GPT mini and Claude DeepSeek flash', () => {
+    expect(getSubagentModelOverride('gpt-5.4-mini', 'llm')).toBe('claude-gpt-5.4-mini');
+    expect(getSubagentModelOverride('claude-deepseek-v4-flash', 'llm')).toBe('claude-deepseek-v4-flash');
+    expect(getSubagentModelOverride('default', 'llm')).toBe(null);
+    expect(() => getSubagentModelOverride('haiku', 'llm')).toThrow('Supported values: default, gpt-5.4-mini, claude-deepseek-v4-flash.');
+  });
+
   it('sets single-model strategies for all aliases and subagents', () => {
     expect(getStrategyEnvironment('claude-kimi-k2.6')).toEqual({
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-kimi-k2.6',
@@ -91,24 +99,19 @@ describe('strategy environment mapping', () => {
       ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-kimi-k2.6',
       CLAUDE_CODE_SUBAGENT_MODEL: 'claude-kimi-k2.6',
     });
-    expect(getStrategyEnvironment('claude-glm-5.1')).toEqual({
+    expect(getStrategyEnvironment('glm-5.1')).toEqual({
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-glm-5.1',
       ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-glm-5.1',
       ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-glm-5.1',
       CLAUDE_CODE_SUBAGENT_MODEL: 'claude-glm-5.1',
     });
-    expect(getStrategyEnvironment('claude-minimax-m2.7', 'llm')).toEqual({
+    expect(getStrategyEnvironment('minimax-m2.7', 'llm')).toEqual({
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-minimax-m2.7',
       ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-minimax-m2.7',
       ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-minimax-m2.7',
       CLAUDE_CODE_SUBAGENT_MODEL: 'claude-minimax-m2.7',
     });
-    expect(getStrategyEnvironment('claude-qwen3.6-plus', 'llm')).toEqual({
-      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-qwen3.6-plus',
-      ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-qwen3.6-plus',
-      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-qwen3.6-plus',
-      CLAUDE_CODE_SUBAGENT_MODEL: 'claude-qwen3.6-plus',
-    });
+    expect(() => getStrategyEnvironment('qwen3.6-plus', 'llm')).toThrow('Unknown strategy');
   });
 });
 
@@ -120,20 +123,19 @@ describe('strategy metadata', () => {
 
   it('marks default and mapped strategies as ready only when all required models are available', () => {
     expect(assessStrategy('default', DEFAULT_CLAUDE_MODELS).level).toBe('ready');
-    expect(assessStrategy('claude', DEFAULT_CLAUDE_MODELS, 'llm').level).toBe('ready');
+    expect(assessStrategy('claude', LLM_CLAUDE_MODELS, 'llm').level).toBe('ready');
     expect(assessStrategy('claude-kimi-k2.6', ['claude-kimi-k2.6']).level).toBe('ready');
-    expect(assessStrategy('claude-glm-5.1', ['claude-glm-5.1']).level).toBe('ready');
-    expect(assessStrategy('claude-glm-5.1', ['claude-glm-5.1'], 'llm').level).toBe('ready');
+    expect(assessStrategy('glm-5.1', ['claude-glm-5.1']).level).toBe('ready');
+    expect(assessStrategy('glm-5.1', ['claude-glm-5.1'], 'llm').level).toBe('ready');
     expect(assessStrategy('aws', AWS_CLAUDE_MODELS).level).toBe('ready');
     expect(assessStrategy('claude-gpt-special', ['claude-gpt-5.4-sp'], 'llm').level).toBe('ready');
-    expect(assessStrategy('deepseek-v4', DEEPSEEK_V4_MODELS, 'llm').level).toBe('ready');
-    expect(assessStrategy('claude-minimax-m2.7', ['claude-minimax-m2.7'], 'llm').level).toBe('ready');
-    expect(assessStrategy('claude-qwen3.6-plus', ['claude-qwen3.6-plus'], 'llm').level).toBe('ready');
+    expect(assessStrategy('deepseek-v4', LLM_DEEPSEEK_V4_MODELS, 'llm').level).toBe('ready');
+    expect(assessStrategy('minimax-m2.7', ['claude-minimax-m2.7'], 'llm').level).toBe('ready');
   });
 
   it('marks grouped strategies as partial when one of the required models is missing', () => {
     expect(assessStrategy('default', DEFAULT_CLAUDE_MODELS.slice(0, 2)).level).toBe('partial');
-    expect(assessStrategy('claude', DEFAULT_CLAUDE_MODELS.slice(0, 2), 'llm').level).toBe('partial');
+    expect(assessStrategy('claude', LLM_CLAUDE_MODELS.slice(0, 2), 'llm').level).toBe('partial');
     expect(assessStrategy('aws', AWS_CLAUDE_MODELS.slice(0, 2)).level).toBe('partial');
     expect(assessStrategy('deepseek-v4', ['claude-deepseek-v4-flash'], 'llm').level).toBe('partial');
   });
@@ -149,7 +151,7 @@ describe('strategy metadata', () => {
   });
 
   it('treats llm strategies as verified when Claude-family models are reported', () => {
-    const reportedModels = ['claude-haiku-4-5-20251001', 'claude-sonnet-4-6', 'claude-opus-4-7'];
+    const reportedModels = LLM_CLAUDE_MODELS;
 
     expect(hasExploitableModelIds(reportedModels, 'llm')).toBe(true);
     expect(assessStrategy('claude-gpt', reportedModels, 'llm').level).toBe('unavailable');
@@ -160,16 +162,16 @@ describe('strategy metadata', () => {
   it('supports legacy aliases but returns canonical strategy ids', () => {
     expect(assessStrategyLaunch('claude-gpt-5.4', OPENAI_GPT_MODELS, 'llm').ready).toBe(true);
     expect(getFallbackStrategy('claude-gpt-5.4', OPENAI_GPT_MODELS, 'llm')).toBe('claude-gpt');
-    expect(assessStrategyLaunch('claude-gpt-5.4-sp', ['claude-gpt-5.4-sp'], 'llm').ready).toBe(true);
-    expect(getFallbackStrategy('claude-gpt-5.4-sp', ['claude-gpt-5.4-sp'], 'llm')).toBe('claude-gpt-special');
+    expect(assessStrategyLaunch('gpt-5.4-sp', ['claude-gpt-5.4-sp'], 'llm').ready).toBe(true);
+    expect(getFallbackStrategy('gpt-5.4-sp', ['claude-gpt-5.4-sp'], 'llm')).toBe('claude-gpt-special');
   });
 
   it('rejects the removed deepseek-v4-beta alias', () => {
-    const readiness = assessStrategyLaunch('deepseek-v4-beta', DEEPSEEK_V4_MODELS, 'llm');
+    const readiness = assessStrategyLaunch('deepseek-v4-beta', LLM_DEEPSEEK_V4_MODELS, 'llm');
 
     expect(readiness.ready).toBe(false);
     expect(readiness.note).toBe('Unknown strategy.');
-    expect(getFallbackStrategy('deepseek-v4-beta', DEEPSEEK_V4_MODELS, 'llm')).toBe(null);
+    expect(getFallbackStrategy('deepseek-v4-beta', LLM_DEEPSEEK_V4_MODELS, 'llm')).toBe(null);
   });
 
   it('blocks default and aws when one of the required launch models is missing', () => {
@@ -192,9 +194,9 @@ describe('strategy metadata', () => {
   it('uses human-readable strategy labels in the interactive selector without availability badges', () => {
     const choices = getStrategyChoices(['claude-glm-5.1']);
 
-    expect(choices.find((choice) => choice.value === 'claude-glm-5.1')).toEqual({
-      name: 'GLM-5.1',
-      value: 'claude-glm-5.1',
+    expect(choices.find((choice) => choice.value === 'glm-5.1')).toEqual({
+      name: 'glm-5.1',
+      value: 'glm-5.1',
       description: 'Uses claude-glm-5.1 for all model aliases.',
     });
     expect(choices.find((choice) => choice.value === 'claude-kimi-k2.6')).toEqual({
@@ -207,14 +209,13 @@ describe('strategy metadata', () => {
 
   it('shows a service-specific menu for llm', () => {
     const llmChoices = getStrategyChoices([
-      'claude-haiku-4-5-20251001',
-      'claude-sonnet-4-6',
       'claude-opus-4-7',
+      'claude-opus-4-6',
+      'claude-sonnet-4-6',
       ...OPENAI_GPT_MODELS,
       'claude-deepseek-v4-pro',
       'claude-deepseek-v4-flash',
       'claude-minimax-m2.7',
-      'claude-qwen3.6-plus',
       'claude-glm-5.1',
     ], 'llm');
 
@@ -223,17 +224,16 @@ describe('strategy metadata', () => {
       'claude-gpt',
       'claude-gpt-special',
       'deepseek-v4',
-      'claude-minimax-m2.7',
-      'claude-qwen3.6-plus',
-      'claude-glm-5.1',
+      'minimax-m2.7',
+      'glm-5.1',
     ]);
     expect(llmChoices.find((choice) => choice.value === 'claude')).toEqual({
       name: 'Claude',
       value: 'claude',
-      description: 'Use claude-haiku, claude-sonnet, claude-opus.',
+      description: 'Use claude-opus-4-7, claude-opus-4-6, claude-sonnet-4-6.',
     });
     expect(llmChoices.find((choice) => choice.value === 'claude-gpt-special')).toEqual({
-      name: 'OpenAI GPT special (claude-gpt-5.4-sp)',
+      name: 'OpenAI GPT special price, not always available',
       value: 'claude-gpt-special',
       description: 'Uses claude-gpt-5.4-sp for all model aliases.',
     });
@@ -242,19 +242,15 @@ describe('strategy metadata', () => {
       value: 'deepseek-v4',
       description: 'Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
     });
-    expect(llmChoices.find((choice) => choice.value === 'claude-minimax-m2.7')).toEqual({
-      name: 'minimax-m2.7 beta',
-      value: 'claude-minimax-m2.7',
+    expect(llmChoices.find((choice) => choice.value === 'minimax-m2.7')).toEqual({
+      name: 'minimax-m2.7',
+      value: 'minimax-m2.7',
       description: 'Uses claude-minimax-m2.7 for all model aliases.',
     });
-    expect(llmChoices.find((choice) => choice.value === 'claude-qwen3.6-plus')).toEqual({
-      name: 'qwen3.6-plus beta',
-      value: 'claude-qwen3.6-plus',
-      description: 'Uses claude-qwen3.6-plus for all model aliases.',
-    });
-    expect(llmChoices.find((choice) => choice.value === 'claude-glm-5.1')).toEqual({
-      name: 'GLM-5.1',
-      value: 'claude-glm-5.1',
+    expect(llmChoices.find((choice) => choice.value === 'qwen3.6-plus')).toBeUndefined();
+    expect(llmChoices.find((choice) => choice.value === 'glm-5.1')).toEqual({
+      name: 'glm-5.1',
+      value: 'glm-5.1',
       description: 'Uses claude-glm-5.1 for all model aliases.',
     });
   });
@@ -268,7 +264,7 @@ describe('strategy metadata', () => {
       'claude-gpt',
       'deepseek-v4',
       'claude-kimi-k2.6',
-      'claude-glm-5.1',
+      'glm-5.1',
     ]);
   });
 
@@ -277,19 +273,19 @@ describe('strategy metadata', () => {
 
     expect(routerlabChoices.map((choice) => choice.value)).toContain('claude-gpt');
     expect(routerlabChoices.map((choice) => choice.value)).not.toContain('claude-gpt-special');
-    expect(routerlabChoices.map((choice) => choice.value)).not.toContain('claude-minimax-m2.7');
-    expect(routerlabChoices.map((choice) => choice.value)).not.toContain('claude-qwen3.6-plus');
+    expect(routerlabChoices.map((choice) => choice.value)).not.toContain('minimax-m2.7');
+    expect(routerlabChoices.map((choice) => choice.value)).not.toContain('qwen3.6-plus');
     expect(routerlabChoices.map((choice) => choice.value)).toContain('deepseek-v4');
   });
 
   it('falls back to default only when a strategy is unavailable', () => {
     expect(getFallbackStrategy('claude-kimi-k2.6', ['claude-kimi-k2.6'])).toBe('claude-kimi-k2.6');
     expect(getFallbackStrategy('claude-kimi-k2.6', ['claude-glm-5.1'])).toBe(null);
-    expect(getFallbackStrategy('claude-glm-5.1', ['claude-glm-5.1'])).toBe('claude-glm-5.1');
-    expect(getFallbackStrategy('claude-glm-5.1', ['gpt-5.4'])).toBe(null);
+    expect(getFallbackStrategy('glm-5.1', ['claude-glm-5.1'])).toBe('glm-5.1');
+    expect(getFallbackStrategy('glm-5.1', ['claude-gpt-5.4'])).toBe(null);
     expect(getFallbackStrategy('default', DEFAULT_CLAUDE_MODELS.slice(0, 1))).toBe(null);
-    expect(getFallbackStrategy('claude', DEFAULT_CLAUDE_MODELS.slice(0, 2), 'llm')).toBe(null);
-    expect(getFallbackStrategy('claude', DEFAULT_CLAUDE_MODELS, 'llm')).toBe('claude');
+    expect(getFallbackStrategy('claude', LLM_CLAUDE_MODELS.slice(0, 2), 'llm')).toBe(null);
+    expect(getFallbackStrategy('claude', LLM_CLAUDE_MODELS, 'llm')).toBe('claude');
     expect(getFallbackStrategy('claude', ['claude-sonnet-4-6'], 'llm')).toBe(null);
     expect(getFallbackStrategy('claude', null, 'llm')).toBe('claude');
     expect(getFallbackStrategy('aws', AWS_CLAUDE_MODELS.slice(0, 2))).toBe(null);
@@ -300,12 +296,12 @@ describe('strategy metadata', () => {
     expect(getFallbackStrategy('claude-gpt', OPENAI_GPT_MODELS, 'routerlab')).toBe('claude-gpt');
     expect(getFallbackStrategy('claude-gpt', OPENAI_GPT_MODELS, 'llm')).toBe('claude-gpt');
     expect(getFallbackStrategy('claude-gpt-special', ['claude-gpt-5.4-sp'], 'llm')).toBe('claude-gpt-special');
-    expect(getFallbackStrategy('deepseek-v4', DEEPSEEK_V4_MODELS, 'llm')).toBe('deepseek-v4');
-    expect(getFallbackStrategy('deepseek-v4-beta', DEEPSEEK_V4_MODELS, 'llm')).toBe(null);
-    expect(getFallbackStrategy('claude-minimax-m2.7', ['claude-minimax-m2.7'], 'llm')).toBe('claude-minimax-m2.7');
-    expect(getFallbackStrategy('claude-qwen3.6-plus', ['claude-qwen3.6-plus'], 'llm')).toBe('claude-qwen3.6-plus');
-    expect(getFallbackStrategy('claude-glm-5.1', ['claude-glm-5.1'], 'llm')).toBe('claude-glm-5.1');
-    expect(getFallbackStrategy('claude-glm-5.1', ['gpt-5.4'], 'llm')).toBe(null);
+    expect(getFallbackStrategy('deepseek-v4', LLM_DEEPSEEK_V4_MODELS, 'llm')).toBe('deepseek-v4');
+    expect(getFallbackStrategy('deepseek-v4-beta', LLM_DEEPSEEK_V4_MODELS, 'llm')).toBe(null);
+    expect(getFallbackStrategy('minimax-m2.7', ['claude-minimax-m2.7'], 'llm')).toBe('minimax-m2.7');
+    expect(getFallbackStrategy('qwen3.6-plus', ['claude-qwen3.6-plus'], 'llm')).toBe(null);
+    expect(getFallbackStrategy('glm-5.1', ['claude-glm-5.1'], 'llm')).toBe('glm-5.1');
+    expect(getFallbackStrategy('glm-5.1', ['claude-gpt-5.4'], 'llm')).toBe(null);
   });
 });
 
@@ -357,11 +353,43 @@ describe('wrapper validation helpers', () => {
       ANTHROPIC_BASE_URL: 'https://routerlab.ch',
       ANTHROPIC_AUTH_TOKEN: 'valid-routerlab-token',
       ANTHROPIC_API_KEY: '',
-      ANTHROPIC_DEFAULT_OPUS_MODEL: 'gpt-5.5',
-      ANTHROPIC_DEFAULT_SONNET_MODEL: 'gpt-5.4',
-      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'gpt-5.4-mini',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-gpt-5.5',
+      ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-gpt-5.4',
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-gpt-5.4-mini',
       CLAUDE_CODE_SUBAGENT_MODEL: 'claude-haiku-4-5-20251001',
     });
+  });
+
+  it('builds Claude Code launch environment directly against RouterLab LLM with forced Sonnet subagents for Claude', () => {
+    const llmConfig = getServiceConfig('llm');
+
+    expect(buildClaudeLaunchEnvironment('valid-llm-token', llmConfig, 'claude', {
+      subagentModel: 'gpt-5.4-mini',
+    })).toMatchObject({
+      ANTHROPIC_BASE_URL: 'https://llm.routerlab.ch',
+      ANTHROPIC_AUTH_TOKEN: 'valid-llm-token',
+      ANTHROPIC_API_KEY: '',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-4-7',
+      ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-sonnet-4-6',
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-opus-4-6',
+      CLAUDE_CODE_SUBAGENT_MODEL: 'claude-sonnet-4-6',
+    });
+
+    expect(buildClaudeLaunchEnvironment('valid-llm-token', llmConfig, 'deepseek-v4', {
+      subagentModel: 'claude-deepseek-v4-flash',
+    })).toMatchObject({
+      ANTHROPIC_BASE_URL: 'https://llm.routerlab.ch',
+      ANTHROPIC_AUTH_TOKEN: 'valid-llm-token',
+      ANTHROPIC_API_KEY: '',
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-deepseek-v4-pro',
+      ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-deepseek-v4-pro',
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-deepseek-v4-flash',
+      CLAUDE_CODE_SUBAGENT_MODEL: 'claude-deepseek-v4-flash',
+    });
+
+    expect(() => buildClaudeLaunchEnvironment('valid-llm-token', llmConfig, 'deepseek-v4', {
+      subagentModel: 'haiku',
+    })).toThrow('Supported values: default, gpt-5.4-mini, claude-deepseek-v4-flash.');
   });
 
   it('fails fast in no-prompt mode when the token format is obviously invalid', async () => {
@@ -494,22 +522,32 @@ describe('documentation consistency', () => {
     expect(readmeFr).not.toContain('proxy local');
     expect(readme).toContain('`claude-kimi-k2.6`: uses `claude-kimi-k2.6`');
     expect(readmeFr).toContain('`claude-kimi-k2.6` : utilise `claude-kimi-k2.6`');
-    expect(readme).toContain('`llm` currently exposes `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4`, `claude-minimax-m2.7`, `claude-qwen3.6-plus`, and `claude-glm-5.1`');
-    expect(readmeFr).toContain('`llm` expose pour l\'instant `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4`, `claude-minimax-m2.7`, `claude-qwen3.6-plus` et `claude-glm-5.1`');
-    expect(readme).toContain('`routerlab` also exposes `aws`, `claude-gpt`, `deepseek-v4`, `claude-kimi-k2.6`, and `claude-glm-5.1`');
-    expect(readmeFr).toContain('`routerlab` expose aussi `aws`, `claude-gpt`, `deepseek-v4`, `claude-kimi-k2.6` et `claude-glm-5.1`');
-    expect(readme).toContain('Opus uses `gpt-5.5`');
-    expect(readme).toContain('Sonnet uses `gpt-5.4`');
-    expect(readme).toContain('Haiku and subagents use `gpt-5.4-mini`');
+    expect(readme).toContain('`llm` currently exposes `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4`, `minimax-m2.7`, and `glm-5.1`');
+    expect(readmeFr).toContain('`llm` expose pour l\'instant `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4`, `minimax-m2.7` et `glm-5.1`');
+    expect(readme).toContain('`routerlab` also exposes `aws`, `claude-gpt`, `deepseek-v4`, `claude-kimi-k2.6`, and `glm-5.1`');
+    expect(readmeFr).toContain('`routerlab` expose aussi `aws`, `claude-gpt`, `deepseek-v4`, `claude-kimi-k2.6` et `glm-5.1`');
+    expect(readme).toContain('Opus uses `claude-gpt-5.5`');
+    expect(readme).toContain('Sonnet uses `claude-gpt-5.4`');
+    expect(readme).toContain('Haiku and subagents use `claude-gpt-5.4-mini`');
     expect(readme).toContain('`claude-gpt-special`: on `--service llm`, uses `claude-gpt-5.4-sp`');
-    expect(readme).toContain('`claude-minimax-m2.7`: on `--service llm`, shown as `minimax-m2.7 beta`');
-    expect(readme).toContain('`claude-qwen3.6-plus`: on `--service llm`, shown as `qwen3.6-plus beta`');
-    expect(readmeFr).toContain('Opus utilise `gpt-5.5`');
-    expect(readmeFr).toContain('Sonnet utilise `gpt-5.4`');
-    expect(readmeFr).toContain('Haiku et les sous-agents utilisent `gpt-5.4-mini`');
+    expect(readme).toContain('`minimax-m2.7`: on `--service llm`, shown as `minimax-m2.7` and uses `claude-minimax-m2.7`');
+    expect(readme).not.toContain('`qwen3.6-plus`: on `--service llm`');
+    expect(readmeFr).toContain('Opus utilise `claude-gpt-5.5`');
+    expect(readmeFr).toContain('Sonnet utilise `claude-gpt-5.4`');
+    expect(readmeFr).toContain('Haiku et les sous-agents utilisent `claude-gpt-5.4-mini`');
     expect(readmeFr).toContain('`claude-gpt-special` : sur `--service llm`, utilise `claude-gpt-5.4-sp`');
-    expect(readmeFr).toContain('`claude-minimax-m2.7` : sur `--service llm`, affiche `minimax-m2.7 beta`');
-    expect(readmeFr).toContain('`claude-qwen3.6-plus` : sur `--service llm`, affiche `qwen3.6-plus beta`');
+    expect(readmeFr).toContain('`minimax-m2.7` : sur `--service llm`, affiche `minimax-m2.7` et utilise `claude-minimax-m2.7`');
+    expect(readmeFr).not.toContain('`qwen3.6-plus` : sur `--service llm`');
+    expect(readme).toContain('`claude`: on `--service llm`, sets Opus to `claude-opus-4-7`, Haiku to `claude-opus-4-6`, Sonnet to `claude-sonnet-4-6`, and subagents to `claude-sonnet-4-6`');
+    expect(readmeFr).toContain('`claude` : sur `--service llm`, configure Opus vers `claude-opus-4-7`, Haiku vers `claude-opus-4-6`, Sonnet vers `claude-sonnet-4-6` et les sous-agents vers `claude-sonnet-4-6`');
+    expect(readme).toContain('With `--service llm --strategy claude`, the Subagent Model question is skipped and subagents are forced to `claude-sonnet-4-6`.');
+    expect(readmeFr).toContain('Avec `--service llm --strategy claude`, la question du modèle de sous-agent est ignorée et les sous-agents sont forcés vers `claude-sonnet-4-6`.');
+    expect(readme).toContain('Other `llm` strategies ask for one of these subagent models:');
+    expect(readme).toContain('`claude-deepseek-v4-flash`');
+    expect(readmeFr).toContain('Les autres stratégies `llm` demandent un de ces modèles de sous-agent');
+    expect(readmeFr).toContain('`claude-deepseek-v4-flash`');
+    expect(readme).toContain('with `--service llm`, supported values are `gpt-5.4-mini` and `claude-deepseek-v4-flash`');
+    expect(readmeFr).toContain('avec `--service llm`, les valeurs acceptées sont `gpt-5.4-mini` et `claude-deepseek-v4-flash`');
     expect(readme).toContain('`--subagent-model haiku`: force subagents to `claude-haiku-4-5-20251001`');
     expect(readmeFr).toContain('`--subagent-model haiku` : force les sous-agents vers `claude-haiku-4-5-20251001`');
   });
