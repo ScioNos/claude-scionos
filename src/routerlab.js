@@ -20,7 +20,7 @@ const SERVICES = {
     label: 'LLM (invitation only)',
     availabilityLabel: 'RouterLab LLM',
     tokenPromptLabel: 'RouterLab LLM',
-    baseUrl: 'https://llm.routerlab.ch',
+    baseUrl: 'https://llm-api.routerlab.ch',
     secureStorageAccount: 'routerlab-llm-token',
     secureStorageLabel: 'RouterLab LLM Token',
     secureStorageFileName: 'routerlab-llm-token.secure.txt',

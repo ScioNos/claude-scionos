@@ -67,7 +67,7 @@ npx claude-scionos --strategy aws --no-prompt -p "Résume ce dépôt"
 ## Services
 
 - le comportement par défaut utilise `https://api.routerlab.ch`
-- `--service llm` bascule le lanceur vers `https://llm.routerlab.ch`
+- `--service llm` bascule le lanceur vers `https://llm-api.routerlab.ch`
 - `llm` est prévu pour un accès sur invitation
 - les tokens enregistrés avec `auth login --service llm` sont stockés séparément du token RouterLab par défaut
 - `llm` expose pour l'instant `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4`, `minimax-m2.7` et `glm-5.1`
