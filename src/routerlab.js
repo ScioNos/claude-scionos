@@ -9,7 +9,7 @@ const SERVICES = {
     label: 'RouterLab',
     availabilityLabel: 'RouterLab',
     tokenPromptLabel: 'RouterLab',
-    baseUrl: 'https://routerlab.ch',
+    baseUrl: 'https://api.routerlab.ch',
     secureStorageAccount: 'routerlab-token',
     secureStorageLabel: 'RouterLab Token',
     secureStorageFileName: 'routerlab-token.secure.txt',
