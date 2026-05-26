@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.2.0] - 2026-05-26
+
+### Added
+- **Subagent Choices**: Added `claude-deepseek-v4-flash` as a new subagent model override option for all strategies.
+
+### Changed
+- **RouterLab API Target**: Updated the default RouterLab API endpoint from `routerlab.ch` to `api.routerlab.ch`.
+- **Subagent Uniformity**: Unified the interactive subagent menu so that both the default `routerlab` service and `--service llm` provide the same 4 options: `default`, `haiku`, `gpt-5.4-mini`, and `claude-deepseek-v4-flash`.
+- **LLM Claude Bypass Removal**: Removed the hardcoded bypass for `--service llm --strategy claude` that previously forced `claude-sonnet-4-6` and skipped the subagent prompt. This strategy now allows subagent overrides just like the native behavior.
+- **Interactive Labels**: Removed the "Claude" prefix from the `DeepSeek V4 flash` label in the interactive subagent menu.
+- **Dependencies**: Bumped `@inquirer/prompts` to `8.5.0`.
+
 ## [5.1.0] - 2026-05-23
 
 ### Added
@@ -420,6 +432,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automatic credential cleanup on exit
 - Environment variable isolation
 
+[5.2.0]: https://github.com/ScioNos/claude-scionos/compare/v5.1.0...v5.2.0
+[5.1.0]: https://github.com/ScioNos/claude-scionos/compare/v5.0.0...v5.1.0
 [5.0.0]: https://github.com/ScioNos/claude-scionos/compare/v4.6.0...v5.0.0
 [4.6.0]: https://github.com/ScioNos/claude-scionos/compare/v4.5.0...v4.6.0
 [4.5.0]: https://github.com/ScioNos/claude-scionos/compare/v4.4.0...v4.5.0
