@@ -66,7 +66,7 @@ npx claude-scionos --strategy aws --no-prompt -p "Summarize this repo"
 
 ## Services
 
-- Default behavior uses `https://routerlab.ch`
+- Default behavior uses `https://api.routerlab.ch`
 - `--service llm` switches the launcher to `https://llm.routerlab.ch`
 - `llm` is intended for invitation-only access
 - Tokens stored with `auth login --service llm` are kept separate from the default RouterLab token

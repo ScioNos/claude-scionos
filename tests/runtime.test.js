@@ -117,7 +117,7 @@ describe('strategy environment mapping', () => {
 
 describe('strategy metadata', () => {
   it('resolves known service targets', () => {
-    expect(getServiceConfig().baseUrl).toBe('https://routerlab.ch');
+    expect(getServiceConfig().baseUrl).toBe('https://api.routerlab.ch');
     expect(getServiceConfig('llm').baseUrl).toBe('https://llm.routerlab.ch');
   });
 
@@ -333,7 +333,7 @@ describe('wrapper validation helpers', () => {
   });
 
   it('resolves service base URLs with and without environment override', () => {
-    expect(resolveServiceBaseUrl('routerlab', {})).toBe('https://routerlab.ch');
+    expect(resolveServiceBaseUrl('routerlab', {})).toBe('https://api.routerlab.ch');
     expect(resolveServiceBaseUrl('llm', {})).toBe('https://llm.routerlab.ch');
     expect(resolveServiceBaseUrl('routerlab', {ANTHROPIC_BASE_URL: 'https://override.example'})).toBe('https://override.example');
   });
@@ -350,7 +350,7 @@ describe('wrapper validation helpers', () => {
     expect(buildClaudeLaunchEnvironment('valid-routerlab-token', routerlabConfig, 'claude-gpt', {
       subagentModel: 'haiku',
     })).toMatchObject({
-      ANTHROPIC_BASE_URL: 'https://routerlab.ch',
+      ANTHROPIC_BASE_URL: 'https://api.routerlab.ch',
       ANTHROPIC_AUTH_TOKEN: 'valid-routerlab-token',
       ANTHROPIC_API_KEY: '',
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-gpt-5.5',
