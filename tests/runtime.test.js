@@ -119,7 +119,7 @@ describe('strategy environment mapping', () => {
 describe('strategy metadata', () => {
   it('resolves known service targets', () => {
     expect(getServiceConfig().baseUrl).toBe('https://api.routerlab.ch');
-    expect(getServiceConfig('llm').baseUrl).toBe('https://llm.routerlab.ch');
+    expect(getServiceConfig('llm').baseUrl).toBe('https://llm-api.routerlab.ch');
   });
 
   it('marks default and mapped strategies as ready only when all required models are available', () => {
@@ -335,14 +335,14 @@ describe('wrapper validation helpers', () => {
 
   it('resolves service base URLs with and without environment override', () => {
     expect(resolveServiceBaseUrl('routerlab', {})).toBe('https://api.routerlab.ch');
-    expect(resolveServiceBaseUrl('llm', {})).toBe('https://llm.routerlab.ch');
+    expect(resolveServiceBaseUrl('llm', {})).toBe('https://llm-api.routerlab.ch');
     expect(resolveServiceBaseUrl('routerlab', {ANTHROPIC_BASE_URL: 'https://override.example'})).toBe('https://override.example');
   });
 
   it('does not let an ambient ANTHROPIC_BASE_URL override the selected service by default', () => {
     vi.stubEnv('ANTHROPIC_BASE_URL', 'https://override.example');
 
-    expect(resolveServiceBaseUrl('llm')).toBe('https://llm.routerlab.ch');
+    expect(resolveServiceBaseUrl('llm')).toBe('https://llm-api.routerlab.ch');
   });
 
   it('builds Claude Code launch environment directly against RouterLab without proxy URLs', () => {
@@ -367,7 +367,7 @@ describe('wrapper validation helpers', () => {
     expect(buildClaudeLaunchEnvironment('valid-llm-token', llmConfig, 'claude', {
       subagentModel: 'gpt-5.4-mini',
     })).toMatchObject({
-      ANTHROPIC_BASE_URL: 'https://llm.routerlab.ch',
+      ANTHROPIC_BASE_URL: 'https://llm-api.routerlab.ch',
       ANTHROPIC_AUTH_TOKEN: 'valid-llm-token',
       ANTHROPIC_API_KEY: '',
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-4-7',
@@ -379,7 +379,7 @@ describe('wrapper validation helpers', () => {
     expect(buildClaudeLaunchEnvironment('valid-llm-token', llmConfig, 'deepseek-v4', {
       subagentModel: 'claude-deepseek-v4-flash',
     })).toMatchObject({
-      ANTHROPIC_BASE_URL: 'https://llm.routerlab.ch',
+      ANTHROPIC_BASE_URL: 'https://llm-api.routerlab.ch',
       ANTHROPIC_AUTH_TOKEN: 'valid-llm-token',
       ANTHROPIC_API_KEY: '',
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-deepseek-v4-pro',

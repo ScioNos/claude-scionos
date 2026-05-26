@@ -1,6 +1,6 @@
 {
     "name": "claude-scionos",
-    "version": "5.2.0",
+    "version": "5.2.1",
     "description": "RouterLab launcher, model strategy configurator and secure token wrapper for Claude Code CLI",
     "type": "module",
     "main": "index.js",

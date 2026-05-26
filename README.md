@@ -67,7 +67,7 @@ npx claude-scionos --strategy aws --no-prompt -p "Summarize this repo"
 ## Services
 
 - Default behavior uses `https://api.routerlab.ch`
-- `--service llm` switches the launcher to `https://llm.routerlab.ch`
+- `--service llm` switches the launcher to `https://llm-api.routerlab.ch`
 - `llm` is intended for invitation-only access
 - Tokens stored with `auth login --service llm` are kept separate from the default RouterLab token
 - `llm` currently exposes `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4`, `minimax-m2.7`, and `glm-5.1`
