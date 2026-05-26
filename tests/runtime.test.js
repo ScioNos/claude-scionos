@@ -89,7 +89,8 @@ describe('strategy environment mapping', () => {
     expect(getSubagentModelOverride('gpt-5.4-mini', 'llm')).toBe('claude-gpt-5.4-mini');
     expect(getSubagentModelOverride('claude-deepseek-v4-flash', 'llm')).toBe('claude-deepseek-v4-flash');
     expect(getSubagentModelOverride('default', 'llm')).toBe(null);
-    expect(() => getSubagentModelOverride('haiku', 'llm')).toThrow('Supported values: default, gpt-5.4-mini, claude-deepseek-v4-flash.');
+    expect(getSubagentModelOverride('haiku', 'llm')).toBe('claude-haiku-4-5-20251001');
+    expect(() => getSubagentModelOverride('opus', 'llm')).toThrow('Supported values: default, haiku, gpt-5.4-mini, claude-deepseek-v4-flash.');
   });
 
   it('sets single-model strategies for all aliases and subagents', () => {
@@ -388,8 +389,8 @@ describe('wrapper validation helpers', () => {
     });
 
     expect(() => buildClaudeLaunchEnvironment('valid-llm-token', llmConfig, 'deepseek-v4', {
-      subagentModel: 'haiku',
-    })).toThrow('Supported values: default, gpt-5.4-mini, claude-deepseek-v4-flash.');
+      subagentModel: 'opus',
+    })).toThrow('Supported values: default, haiku, gpt-5.4-mini, claude-deepseek-v4-flash.');
   });
 
   it('fails fast in no-prompt mode when the token format is obviously invalid', async () => {
@@ -542,12 +543,10 @@ describe('documentation consistency', () => {
     expect(readmeFr).toContain('`claude` : sur `--service llm`, configure Opus vers `claude-opus-4-7`, Haiku vers `claude-opus-4-6`, Sonnet vers `claude-sonnet-4-6` et les sous-agents vers `claude-sonnet-4-6`');
     expect(readme).toContain('With `--service llm --strategy claude`, the Subagent Model question is skipped and subagents are forced to `claude-sonnet-4-6`.');
     expect(readmeFr).toContain('Avec `--service llm --strategy claude`, la question du modèle de sous-agent est ignorée et les sous-agents sont forcés vers `claude-sonnet-4-6`.');
-    expect(readme).toContain('Other `llm` strategies ask for one of these subagent models:');
-    expect(readme).toContain('`claude-deepseek-v4-flash`');
-    expect(readmeFr).toContain('Les autres stratégies `llm` demandent un de ces modèles de sous-agent');
-    expect(readmeFr).toContain('`claude-deepseek-v4-flash`');
-    expect(readme).toContain('with `--service llm`, supported values are `gpt-5.4-mini` and `claude-deepseek-v4-flash`');
-    expect(readmeFr).toContain('avec `--service llm`, les valeurs acceptées sont `gpt-5.4-mini` et `claude-deepseek-v4-flash`');
+    expect(readme).toContain('Other `llm` strategies support the same subagent models as the default service.');
+    expect(readmeFr).toContain('Les autres stratégies `llm` supportent les mêmes modèles de sous-agents que le service par défaut.');
+    expect(readme).toContain('overrides the Claude Code subagent model on both the default RouterLab service and `--service llm`');
+    expect(readmeFr).toContain('surcharge le modèle de sous-agent Claude Code sur le service RouterLab par défaut ainsi que sur `--service llm`');
     expect(readme).toContain('`--subagent-model haiku`: force subagents to `claude-haiku-4-5-20251001`');
     expect(readmeFr).toContain('`--subagent-model haiku` : force les sous-agents vers `claude-haiku-4-5-20251001`');
   });

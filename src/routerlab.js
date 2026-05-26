@@ -69,6 +69,7 @@ const SUBAGENT_MODEL_CHOICES = {
 };
 const LLM_SUBAGENT_MODEL_CHOICES = {
   default: null,
+  haiku: 'claude-haiku-4-5-20251001',
   'gpt-5.4-mini': 'claude-gpt-5.4-mini',
   'claude-deepseek-v4-flash': 'claude-deepseek-v4-flash',
 };

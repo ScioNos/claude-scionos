@@ -578,36 +578,28 @@ async function resolveSubagentModelChoice(parsed, serviceConfig, strategyValue) 
         return 'default';
     }
 
-    const choices = serviceConfig?.value === 'llm'
-        ? [
-            {
-                name: 'GPT 5.4 mini',
-                value: 'gpt-5.4-mini',
-                description: 'Force Claude Code subagents to gpt-5.4-mini.',
-            },
-            {
-                name: 'Claude DeepSeek V4 flash',
-                value: 'claude-deepseek-v4-flash',
-                description: 'Force Claude Code subagents to claude-deepseek-v4-flash.',
-            },
-        ]
-        : [
-            {
-                name: 'Strategy default',
-                value: 'default',
-                description: 'Use the subagent model defined by the selected strategy.',
-            },
-            {
-                name: 'Claude Haiku',
-                value: 'haiku',
-                description: 'Force Claude Code subagents to claude-haiku-4-5-20251001.',
-            },
-            {
-                name: 'GPT 5.4 mini',
-                value: 'gpt-5.4-mini',
-                description: 'Force Claude Code subagents to gpt-5.4-mini.',
-            },
-        ];
+    const choices = [
+        {
+            name: 'Strategy default',
+            value: 'default',
+            description: 'Use the subagent model defined by the selected strategy.',
+        },
+        {
+            name: 'Claude Haiku',
+            value: 'haiku',
+            description: 'Force Claude Code subagents to claude-haiku-4-5-20251001.',
+        },
+        {
+            name: 'GPT 5.4 mini',
+            value: 'gpt-5.4-mini',
+            description: 'Force Claude Code subagents to gpt-5.4-mini.',
+        },
+        {
+            name: 'Claude DeepSeek V4 flash',
+            value: 'claude-deepseek-v4-flash',
+            description: 'Force Claude Code subagents to claude-deepseek-v4-flash.',
+        },
+    ];
 
     return select({
         message: 'Select Subagent Model:',

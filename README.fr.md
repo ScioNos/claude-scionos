@@ -99,10 +99,7 @@ Par défaut, chaque stratégie garde son propre modèle de sous-agent. Sur le se
 
 Par exemple, `--strategy deepseek-v4` utilise `claude-deepseek-v4-flash` pour les sous-agents par défaut. Ajouter `--subagent-model haiku` conserve le routage principal DeepSeek mais définit `CLAUDE_CODE_SUBAGENT_MODEL=claude-haiku-4-5-20251001`.
 
-Avec `--service llm --strategy claude`, la question du modèle de sous-agent est ignorée et les sous-agents sont forcés vers `claude-sonnet-4-6`. Les autres stratégies `llm` demandent un de ces modèles de sous-agent :
-
-- `gpt-5.4-mini`
-- `claude-deepseek-v4-flash`
+Avec `--service llm --strategy claude`, la question du modèle de sous-agent est ignorée et les sous-agents sont forcés vers `claude-sonnet-4-6`. Les autres stratégies `llm` supportent les mêmes modèles de sous-agents que le service par défaut.
 
 ## Gestion du token
 
@@ -135,7 +132,7 @@ claude-scionos auth test
 
 - `--strategy <value>` évite le menu interactif et choisit directement la route
 - `--service <value>` change la cible RouterLab. `routerlab` reste le défaut et `llm` est réservé à l'accès sur invitation
-- `--subagent-model <default|haiku|gpt-5.4-mini|claude-deepseek-v4-flash>` choisit seulement le modèle de sous-agent Claude Code sur le service RouterLab par défaut ; avec `--service llm`, les valeurs acceptées sont `gpt-5.4-mini` et `claude-deepseek-v4-flash`
+- `--subagent-model <default|haiku|gpt-5.4-mini|claude-deepseek-v4-flash>` surcharge le modèle de sous-agent Claude Code sur le service RouterLab par défaut ainsi que sur `--service llm`
 - `--no-prompt` désactive toutes les questions interactives
 
 Quand `--no-prompt` est utilisé, le lanceur doit déjà avoir un token via `ANTHROPIC_AUTH_TOKEN` ou via le stockage sécurisé.
