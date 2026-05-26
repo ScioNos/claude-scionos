@@ -150,7 +150,7 @@ function showHelp() {
     console.log(chalk.gray("Flags"));
     console.log(`  ${chalk.cyan("--strategy <value>")}    Preselect a strategy without opening the menu`);
     console.log(`  ${chalk.cyan(`--service <${supportedServices}>`)}  Select the RouterLab access target (${chalk.white("llm")} is invitation-only)`);
-    console.log(`  ${chalk.cyan("--subagent-model <default|haiku|gpt-5.4-mini>")}  Override the Claude Code subagent model`);
+    console.log(`  ${chalk.cyan("--subagent-model <default|haiku|gpt-5.4-mini|claude-deepseek-v4-flash>")}  Override the Claude Code subagent model`);
     console.log(`  ${chalk.cyan("--no-prompt")}           Do not ask any interactive question`);
     console.log(`  ${chalk.cyan("--list-strategies")}     List strategies and availability`);
     console.log(`  ${chalk.cyan("--scionos-debug")}       Show launch diagnostics`);
