@@ -8,7 +8,7 @@ _[🇬🇧 Read in English](./README.md)_
 
 - lancement guidé pour les nouveaux utilisateurs
 - `--strategy` pour choisir une stratégie sans menu
-- `--subagent-model` pour garder le défaut de stratégie ou forcer les sous-agents vers Haiku ou GPT 5.4 mini sur le service RouterLab par défaut
+- `--subagent-model` pour garder le défaut de stratégie ou forcer les sous-agents vers Haiku, GPT 5.4 mini, ou claude-deepseek-v4-flash sur le service RouterLab par défaut
 - `--service llm` pour l'accès RouterLab LLM sur invitation
 - `--no-prompt` pour l'automatisation et la CI
 - `--list-strategies` pour voir les routes disponibles
@@ -95,6 +95,7 @@ Par défaut, chaque stratégie garde son propre modèle de sous-agent. Sur le se
 - `--subagent-model default` : garde le défaut de la stratégie
 - `--subagent-model haiku` : force les sous-agents vers `claude-haiku-4-5-20251001`
 - `--subagent-model gpt-5.4-mini` : force les sous-agents vers `claude-gpt-5.4-mini`
+- `--subagent-model claude-deepseek-v4-flash` : force les sous-agents vers `claude-deepseek-v4-flash`
 
 Par exemple, `--strategy deepseek-v4` utilise `claude-deepseek-v4-flash` pour les sous-agents par défaut. Ajouter `--subagent-model haiku` conserve le routage principal DeepSeek mais définit `CLAUDE_CODE_SUBAGENT_MODEL=claude-haiku-4-5-20251001`.
 
@@ -134,7 +135,7 @@ claude-scionos auth test
 
 - `--strategy <value>` évite le menu interactif et choisit directement la route
 - `--service <value>` change la cible RouterLab. `routerlab` reste le défaut et `llm` est réservé à l'accès sur invitation
-- `--subagent-model <default|haiku|gpt-5.4-mini>` choisit seulement le modèle de sous-agent Claude Code sur le service RouterLab par défaut ; avec `--service llm`, les valeurs acceptées sont `gpt-5.4-mini` et `claude-deepseek-v4-flash`
+- `--subagent-model <default|haiku|gpt-5.4-mini|claude-deepseek-v4-flash>` choisit seulement le modèle de sous-agent Claude Code sur le service RouterLab par défaut ; avec `--service llm`, les valeurs acceptées sont `gpt-5.4-mini` et `claude-deepseek-v4-flash`
 - `--no-prompt` désactive toutes les questions interactives
 
 Quand `--no-prompt` est utilisé, le lanceur doit déjà avoir un token via `ANTHROPIC_AUTH_TOKEN` ou via le stockage sécurisé.

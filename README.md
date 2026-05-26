@@ -8,7 +8,7 @@ _[🇫🇷 Lire en français](./README.fr.md)_
 
 - Guided launch for first-time users
 - `--strategy` to preselect a routing strategy
-- `--subagent-model` to keep the strategy default or force subagents to Haiku or GPT 5.4 mini on the default RouterLab service
+- `--subagent-model` to keep the strategy default or force subagents to Haiku, GPT 5.4 mini, or claude-deepseek-v4-flash on the default RouterLab service
 - `--service llm` for invitation-only RouterLab LLM access
 - `--no-prompt` for automation and CI
 - `--list-strategies` to inspect available routes
@@ -95,6 +95,7 @@ By default, each strategy keeps its own subagent model. On the default RouterLab
 - `--subagent-model default`: keep the strategy default
 - `--subagent-model haiku`: force subagents to `claude-haiku-4-5-20251001`
 - `--subagent-model gpt-5.4-mini`: force subagents to `claude-gpt-5.4-mini`
+- `--subagent-model claude-deepseek-v4-flash`: force subagents to `claude-deepseek-v4-flash`
 
 For example, `--strategy deepseek-v4` uses `claude-deepseek-v4-flash` for subagents by default. Adding `--subagent-model haiku` keeps the DeepSeek main model routing but sets `CLAUDE_CODE_SUBAGENT_MODEL=claude-haiku-4-5-20251001`.
 
@@ -134,7 +135,7 @@ claude-scionos auth test
 
 - `--strategy <value>` skips the interactive strategy menu and selects the route directly
 - `--service <value>` switches between RouterLab targets. `routerlab` is the default and `llm` is invitation-only
-- `--subagent-model <default|haiku|gpt-5.4-mini>` selects only the Claude Code subagent model on the default RouterLab service; with `--service llm`, supported values are `gpt-5.4-mini` and `claude-deepseek-v4-flash`
+- `--subagent-model <default|haiku|gpt-5.4-mini|claude-deepseek-v4-flash>` selects only the Claude Code subagent model on the default RouterLab service; with `--service llm`, supported values are `gpt-5.4-mini` and `claude-deepseek-v4-flash`
 - `--no-prompt` disables every interactive question
 
 When `--no-prompt` is used, the launcher must already have a token from `ANTHROPIC_AUTH_TOKEN` or secure storage.
