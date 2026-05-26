@@ -565,9 +565,6 @@ async function resolveStrategyChoice(parsed, modelIds, serviceConfig) {
 }
 
 async function resolveSubagentModelChoice(parsed, serviceConfig, strategyValue) {
-    if (serviceConfig?.value === 'llm' && strategyValue === 'claude') {
-        return 'claude-sonnet-4-6';
-    }
 
     if (parsed.subagentModel !== 'default') {
         getSubagentModelOverride(parsed.subagentModel, serviceConfig?.value);

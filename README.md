@@ -99,7 +99,7 @@ By default, each strategy keeps its own subagent model. On the default RouterLab
 
 For example, `--strategy deepseek-v4` uses `claude-deepseek-v4-flash` for subagents by default. Adding `--subagent-model haiku` keeps the DeepSeek main model routing but sets `CLAUDE_CODE_SUBAGENT_MODEL=claude-haiku-4-5-20251001`.
 
-With `--service llm --strategy claude`, the Subagent Model question is skipped and subagents are forced to `claude-sonnet-4-6`. Other `llm` strategies support the same subagent models as the default service.
+All `--service llm` strategies support the same subagent models as the default service.
 
 ## Token Handling
 

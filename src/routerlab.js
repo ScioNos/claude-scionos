@@ -626,9 +626,7 @@ function getStrategyEnvironment(strategyValue, serviceValue = DEFAULT_SERVICE, o
   const environment = {...(strategy.environment ?? {})};
   const normalizedServiceValue = normalizeServiceValue(serviceValue);
   const normalizedStrategyValue = normalizeStrategyValue(strategyValue);
-  const subagentModelOverride = normalizedServiceValue === 'llm' && normalizedStrategyValue === 'claude'
-    ? LLM_SUBAGENT_MODEL
-    : getSubagentModelOverride(options.subagentModel, normalizedServiceValue);
+  const subagentModelOverride = getSubagentModelOverride(options.subagentModel, normalizedServiceValue);
 
   if (subagentModelOverride) {
     environment.CLAUDE_CODE_SUBAGENT_MODEL = subagentModelOverride;
