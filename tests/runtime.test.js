@@ -75,7 +75,7 @@ describe('strategy environment mapping', () => {
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-4-7',
       ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-sonnet-4-6',
       ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-opus-4-6',
-      CLAUDE_CODE_SUBAGENT_MODEL: 'claude-sonnet-4-6',
+      CLAUDE_CODE_SUBAGENT_MODEL: 'claude-gpt-5.4-mini',
     });
   });
 
@@ -361,7 +361,7 @@ describe('wrapper validation helpers', () => {
     });
   });
 
-  it('builds Claude Code launch environment directly against RouterLab LLM with forced Sonnet subagents for Claude', () => {
+  it('builds Claude Code launch environment directly against RouterLab LLM and allows subagent overrides for Claude', () => {
     const llmConfig = getServiceConfig('llm');
 
     expect(buildClaudeLaunchEnvironment('valid-llm-token', llmConfig, 'claude', {
@@ -373,7 +373,7 @@ describe('wrapper validation helpers', () => {
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-4-7',
       ANTHROPIC_DEFAULT_SONNET_MODEL: 'claude-sonnet-4-6',
       ANTHROPIC_DEFAULT_HAIKU_MODEL: 'claude-opus-4-6',
-      CLAUDE_CODE_SUBAGENT_MODEL: 'claude-sonnet-4-6',
+      CLAUDE_CODE_SUBAGENT_MODEL: 'claude-gpt-5.4-mini',
     });
 
     expect(buildClaudeLaunchEnvironment('valid-llm-token', llmConfig, 'deepseek-v4', {
@@ -541,10 +541,8 @@ describe('documentation consistency', () => {
     expect(readmeFr).not.toContain('`qwen3.6-plus` : sur `--service llm`');
     expect(readme).toContain('`claude`: on `--service llm`, sets Opus to `claude-opus-4-7`, Haiku to `claude-opus-4-6`, Sonnet to `claude-sonnet-4-6`, and subagents to `claude-sonnet-4-6`');
     expect(readmeFr).toContain('`claude` : sur `--service llm`, configure Opus vers `claude-opus-4-7`, Haiku vers `claude-opus-4-6`, Sonnet vers `claude-sonnet-4-6` et les sous-agents vers `claude-sonnet-4-6`');
-    expect(readme).toContain('With `--service llm --strategy claude`, the Subagent Model question is skipped and subagents are forced to `claude-sonnet-4-6`.');
-    expect(readmeFr).toContain('Avec `--service llm --strategy claude`, la question du modèle de sous-agent est ignorée et les sous-agents sont forcés vers `claude-sonnet-4-6`.');
-    expect(readme).toContain('Other `llm` strategies support the same subagent models as the default service.');
-    expect(readmeFr).toContain('Les autres stratégies `llm` supportent les mêmes modèles de sous-agents que le service par défaut.');
+    expect(readme).toContain('All `--service llm` strategies support the same subagent models as the default service.');
+    expect(readmeFr).toContain('Toutes les stratégies du `--service llm` supportent les mêmes modèles de sous-agents que le service par défaut.');
     expect(readme).toContain('overrides the Claude Code subagent model on both the default RouterLab service and `--service llm`');
     expect(readmeFr).toContain('surcharge le modèle de sous-agent Claude Code sur le service RouterLab par défaut ainsi que sur `--service llm`');
     expect(readme).toContain('`--subagent-model haiku`: force subagents to `claude-haiku-4-5-20251001`');

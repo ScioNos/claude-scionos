@@ -99,7 +99,7 @@ Par défaut, chaque stratégie garde son propre modèle de sous-agent. Sur le se
 
 Par exemple, `--strategy deepseek-v4` utilise `claude-deepseek-v4-flash` pour les sous-agents par défaut. Ajouter `--subagent-model haiku` conserve le routage principal DeepSeek mais définit `CLAUDE_CODE_SUBAGENT_MODEL=claude-haiku-4-5-20251001`.
 
-Avec `--service llm --strategy claude`, la question du modèle de sous-agent est ignorée et les sous-agents sont forcés vers `claude-sonnet-4-6`. Les autres stratégies `llm` supportent les mêmes modèles de sous-agents que le service par défaut.
+Toutes les stratégies du `--service llm` supportent les mêmes modèles de sous-agents que le service par défaut.
 
 ## Gestion du token
 
