@@ -592,7 +592,7 @@ async function resolveSubagentModelChoice(parsed, serviceConfig, strategyValue) 
             description: 'Force Claude Code subagents to gpt-5.4-mini.',
         },
         {
-            name: 'Claude DeepSeek V4 flash',
+            name: 'DeepSeek V4 flash',
             value: 'claude-deepseek-v4-flash',
             description: 'Force Claude Code subagents to claude-deepseek-v4-flash.',
         },
