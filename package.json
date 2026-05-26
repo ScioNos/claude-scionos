@@ -43,7 +43,7 @@
     },
     "private": false,
     "dependencies": {
-        "@inquirer/prompts": "^8.4.3"
+        "@inquirer/prompts": "^8.5.0"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
