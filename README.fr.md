@@ -59,6 +59,7 @@ npx claude-scionos --service llm --strategy claude
 npx claude-scionos --service llm --strategy claude-gpt
 npx claude-scionos --service llm --strategy claude-gpt-special
 npx claude-scionos --service llm --strategy deepseek-v4
+npx claude-scionos --service llm --strategy deepseek-v4-beta
 npx claude-scionos --service llm --strategy minimax-m2.7
 npx claude-scionos --strategy deepseek-v4 --subagent-model haiku
 npx claude-scionos --strategy aws --no-prompt -p "Résume ce dépôt"
@@ -70,18 +71,19 @@ npx claude-scionos --strategy aws --no-prompt -p "Résume ce dépôt"
 - `--service llm` bascule le lanceur vers `https://llm-api.routerlab.ch`
 - `llm` est prévu pour un accès sur invitation
 - les tokens enregistrés avec `auth login --service llm` sont stockés séparément du token RouterLab par défaut
-- `llm` expose pour l'instant `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4`, `minimax-m2.7` et `glm-5.1`
-- `routerlab` expose aussi `aws`, `claude-gpt`, `deepseek-v4`, `claude-kimi-k2.6` et `glm-5.1`
+- `llm` expose pour l'instant `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4`, `deepseek-v4-beta`, `minimax-m2.7` et `glm-5.1`
+- `routerlab` expose aussi `aws`, `claude-gpt`, `deepseek-v4`, `deepseek-v4-beta`, `claude-kimi-k2.6` et `glm-5.1`
 
 ## Stratégies
 
 - `default` : utilise Claude Code normalement sans forcer de variables de modèles
-- `aws` : configure les variables de modèles Claude Code vers les variantes Claude AWS de RouterLab
-- `claude` : sur `--service llm`, configure Opus vers `claude-opus-4-7`, Haiku vers `claude-opus-4-6`, Sonnet vers `claude-sonnet-4-6` et les sous-agents vers `claude-sonnet-4-6`
+- `aws` : configure les variables de modèles Claude Code vers les variantes Claude AWS de RouterLab (Opus `aws-claude-opus-4-8`, Sonnet `aws-claude-sonnet-4-6`, Haiku `aws-claude-haiku-4-5-20251001`)
+- `claude` : sur `--service llm`, utilise Claude Code nativement sans forcer de variables de modèles (identique à `default` mais via le endpoint LLM)
 - `claude-gpt` : configure les variables vers la famille GPT
   Opus utilise `claude-gpt-5.5`, Sonnet utilise `claude-gpt-5.4`, Haiku et les sous-agents utilisent `claude-gpt-5.4-mini`
-- `claude-gpt-special` : sur `--service llm`, utilise `claude-gpt-5.4-sp` pour Opus, Sonnet, Haiku et les sous-agents
+- `claude-gpt-special` : sur `--service llm`, utilise `claude-gpt-5.5-sp` pour Opus et Sonnet, et `claude-gpt-5.4-mini-sp` pour Haiku et les sous-agents
 - `deepseek-v4` : utilise `claude-deepseek-v4-pro` pour Opus/Sonnet et `claude-deepseek-v4-flash` pour Haiku/sous-agents
+- `deepseek-v4-beta` : même mapping de modèles que `deepseek-v4`, disponible sur `routerlab` et `llm`
 - `minimax-m2.7` : sur `--service llm`, affiche `minimax-m2.7` et utilise `claude-minimax-m2.7` pour Opus, Sonnet, Haiku et les sous-agents
 - `claude-kimi-k2.6` : utilise `claude-kimi-k2.6` pour Opus, Sonnet, Haiku et les sous-agents
 - `glm-5.1` : utilise `claude-glm-5.1` pour Opus, Sonnet, Haiku et les sous-agents
