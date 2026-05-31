@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.3.0] - 2026-05-31
+
+### Added
+- **DeepSeek V4 Beta Strategy**: Added `deepseek-v4-beta` to both the `routerlab` and `llm` service menus with the same model mapping as `deepseek-v4` (`claude-deepseek-v4-pro` for Opus/Sonnet, `claude-deepseek-v4-flash` for Haiku/subagents).
+
+### Changed
+- **LLM Claude Strategy — Native Mode**: The `claude` strategy on `--service llm` no longer forces model environment variables. Claude Code now picks its models freely via the LLM endpoint, matching the `default` (Claude Native) behavior.
+- **GPT Special Price Models**: Updated `claude-gpt-special` to use `claude-gpt-5.5-sp` for Opus and Sonnet, and `claude-gpt-5.4-mini-sp` for Haiku and subagents. Alias updated from `gpt-5.4-sp` to `gpt-5.5-sp`.
+- **AWS Opus Model**: Bumped the AWS Opus target from `aws-claude-opus-4-7` to `aws-claude-opus-4-8`.
+- **Dependencies**: Updated `@inquirer/prompts` to `8.5.1` and `eslint` to `10.4.1`.
+
 ## [5.2.1] - 2026-05-26
 
 ### Fixed
@@ -437,6 +448,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automatic credential cleanup on exit
 - Environment variable isolation
 
+[5.3.0]: https://github.com/ScioNos/claude-scionos/compare/v5.2.1...v5.3.0
 [5.2.1]: https://github.com/ScioNos/claude-scionos/compare/v5.2.0...v5.2.1
 [5.2.0]: https://github.com/ScioNos/claude-scionos/compare/v5.1.0...v5.2.0
 [5.1.0]: https://github.com/ScioNos/claude-scionos/compare/v5.0.0...v5.1.0
