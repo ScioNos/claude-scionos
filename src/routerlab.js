@@ -13,7 +13,7 @@ const SERVICES = {
     secureStorageAccount: 'routerlab-token',
     secureStorageLabel: 'RouterLab Token',
     secureStorageFileName: 'routerlab-token.secure.txt',
-    strategyValues: ['default', 'aws', 'claude-gpt', 'deepseek-v4', 'claude-kimi-k2.6', 'glm-5.1'],
+    strategyValues: ['default', 'aws', 'claude-gpt', 'deepseek-v4', 'deepseek-v4-beta', 'claude-kimi-k2.6', 'glm-5.1'],
   },
   llm: {
     value: 'llm',
@@ -24,7 +24,7 @@ const SERVICES = {
     secureStorageAccount: 'routerlab-llm-token',
     secureStorageLabel: 'RouterLab LLM Token',
     secureStorageFileName: 'routerlab-llm-token.secure.txt',
-    strategyValues: ['claude', 'claude-gpt', 'claude-gpt-special', 'deepseek-v4', 'minimax-m2.7', 'glm-5.1'],
+    strategyValues: ['claude', 'claude-gpt', 'claude-gpt-special', 'deepseek-v4', 'deepseek-v4-beta', 'minimax-m2.7', 'glm-5.1'],
   },
 };
 const DEFAULT_SERVICE = 'routerlab';
@@ -49,7 +49,7 @@ const LLM_SUBAGENT_MODEL = 'claude-sonnet-4-6';
 const AWS_CLAUDE_MODELS = [
   'aws-claude-haiku-4-5-20251001',
   'aws-claude-sonnet-4-6',
-  'aws-claude-opus-4-7',
+  'aws-claude-opus-4-8',
 ];
 const OPENAI_GPT_MODELS = [
   'claude-gpt-5.5',
@@ -114,7 +114,7 @@ const STRATEGIES = [
     selectionDescription: 'Use aws-claude-haiku, aws-claude-sonnet, aws-claude-opus.',
     requiredModels: AWS_CLAUDE_MODELS,
     environment: createModelEnvironment({
-      opus: 'aws-claude-opus-4-7',
+      opus: 'aws-claude-opus-4-8',
       sonnet: 'aws-claude-sonnet-4-6',
       haiku: 'aws-claude-haiku-4-5-20251001',
       subagent: 'aws-claude-haiku-4-5-20251001',
@@ -152,16 +152,35 @@ const STRATEGIES = [
     value: 'claude-gpt-special',
     name: 'OpenAI GPT special price, not always available',
     selectionName: 'OpenAI GPT special price, not always available',
-    description: 'Sets all Claude Code model environment variables to claude-gpt-5.4-sp.',
-    selectionDescription: 'Uses claude-gpt-5.4-sp for all model aliases.',
-    aliases: ['gpt-5.4-sp'],
-    requiredModels: ['claude-gpt-5.4-sp'],
-    environment: createSingleModelEnvironment('claude-gpt-5.4-sp'),
+    description: 'Sets Opus and Sonnet to claude-gpt-5.5-sp, Haiku and Subagent to claude-gpt-5.4-mini-sp.',
+    selectionDescription: 'Opus and Sonnet => claude-gpt-5.5-sp, Haiku and Subagent => claude-gpt-5.4-mini-sp.',
+    aliases: ['gpt-5.5-sp'],
+    requiredModels: ['claude-gpt-5.5-sp', 'claude-gpt-5.4-mini-sp'],
+    environment: createModelEnvironment({
+      opus: 'claude-gpt-5.5-sp',
+      sonnet: 'claude-gpt-5.5-sp',
+      haiku: 'claude-gpt-5.4-mini-sp',
+      subagent: 'claude-gpt-5.4-mini-sp',
+    }),
   },
   {
     value: 'deepseek-v4',
     name: 'deepseek-v4',
     selectionName: 'deepseek-v4',
+    description: 'Sets Claude Code model environment variables to the claude-deepseek-v4 family. Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
+    selectionDescription: 'Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
+    requiredModels: DEEPSEEK_V4_MODELS,
+    environment: createModelEnvironment({
+      opus: 'claude-deepseek-v4-pro',
+      sonnet: 'claude-deepseek-v4-pro',
+      haiku: 'claude-deepseek-v4-flash',
+      subagent: 'claude-deepseek-v4-flash',
+    }),
+  },
+  {
+    value: 'deepseek-v4-beta',
+    name: 'deepseek-v4 beta',
+    selectionName: 'deepseek-v4 beta',
     description: 'Sets Claude Code model environment variables to the claude-deepseek-v4 family. Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
     selectionDescription: 'Opus and Sonnet => claude-deepseek-v4-pro, Haiku => claude-deepseek-v4-flash.',
     requiredModels: DEEPSEEK_V4_MODELS,
@@ -367,14 +386,8 @@ function getServiceStrategies(serviceValue = DEFAULT_SERVICE) {
       if (service.value === 'llm' && strategy?.value === 'claude') {
         return {
           ...strategy,
-          selectionDescription: 'Use claude-opus-4-7, claude-opus-4-6, claude-sonnet-4-6.',
+          selectionDescription: 'Standard behavior. Claude decides which model to use.',
           requiredModels: LLM_CLAUDE_MODELS,
-          environment: createModelEnvironment({
-            opus: 'claude-opus-4-7',
-            sonnet: 'claude-sonnet-4-6',
-            haiku: 'claude-opus-4-6',
-            subagent: LLM_SUBAGENT_MODEL,
-          }),
         };
       }
 
