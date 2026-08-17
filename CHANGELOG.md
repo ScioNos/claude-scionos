@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.5.0] - 2026-08-17
+
+### Added
+- **Special Strategy (`⚡ Special`)**: Renamed the interactive label of `claude-gpt-special` to `⚡ Special` on `--service llm` and added `--strategy special` alias support.
+- **Agnes Model Routing**: Updated `⚡ Special` to route Opus to `agnes-2.5-pro`, and Sonnet, Haiku, and subagents to `agnes-2.5-flash`.
+
+### Fixed
+- **Windows Exit Cleanup**: Resolved libuv asynchronous handle assertions on Windows when running direct commands (`--list-strategies`, `doctor`, `auth`).
+- **Validation Null Safety**: Fixed potential null pointer exception in `canProceedWithValidation` when no credentials are present.
+
+### Changed
+- **Dependencies & Security**: Updated `@inquirer/prompts` to `8.5.2`, `eslint` to `10.8.1`, `globals` to `17.11.0`, and `vitest` to `4.1.10`. Resolved all security audit advisories.
+
 ## [5.3.0] - 2026-05-31
 
 ### Added
@@ -448,6 +461,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Automatic credential cleanup on exit
 - Environment variable isolation
 
+[5.5.0]: https://github.com/ScioNos/claude-scionos/compare/v5.3.0...v5.5.0
 [5.3.0]: https://github.com/ScioNos/claude-scionos/compare/v5.2.1...v5.3.0
 [5.2.1]: https://github.com/ScioNos/claude-scionos/compare/v5.2.0...v5.2.1
 [5.2.0]: https://github.com/ScioNos/claude-scionos/compare/v5.1.0...v5.2.0

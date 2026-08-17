@@ -81,7 +81,7 @@ npx claude-scionos --strategy aws --no-prompt -p "Summarize this repo"
 - `claude`: on `--service llm`, uses Claude Code natively without forcing model environment variables (same as `default` but via the LLM endpoint)
 - `claude-gpt`: sets model variables to the GPT family
   Opus uses `claude-gpt-5.5`, Sonnet uses `claude-gpt-5.4`, Haiku and subagents use `claude-gpt-5.4-mini`
-- `claude-gpt-special`: on `--service llm`, uses `claude-gpt-5.5-sp` for Opus and Sonnet, and `claude-gpt-5.4-mini-sp` for Haiku and subagents
+- `claude-gpt-special`: on `--service llm` (shown as `⚡ Special`), uses `agnes-2.5-pro` for Opus, and `agnes-2.5-flash` for Sonnet, Haiku, and subagents
 - `deepseek-v4`: uses `claude-deepseek-v4-pro` for Opus/Sonnet and `claude-deepseek-v4-flash` for Haiku/subagents
 - `deepseek-v4-beta`: same model mapping as `deepseek-v4`, available on both `routerlab` and `llm`
 - `minimax-m2.7`: on `--service llm`, shown as `minimax-m2.7` and uses `claude-minimax-m2.7` for Opus, Sonnet, Haiku, and subagents

@@ -149,17 +149,17 @@ const STRATEGIES = [
   },
   {
     value: 'claude-gpt-special',
-    name: 'OpenAI GPT special price, not always available',
-    selectionName: 'OpenAI GPT special price, not always available',
-    description: 'Sets Opus and Sonnet to claude-gpt-5.5-sp, Haiku and Subagent to claude-gpt-5.4-mini-sp.',
-    selectionDescription: 'Opus and Sonnet => claude-gpt-5.5-sp, Haiku and Subagent => claude-gpt-5.4-mini-sp.',
-    aliases: ['gpt-5.5-sp'],
-    requiredModels: ['claude-gpt-5.5-sp', 'claude-gpt-5.4-mini-sp'],
+    name: '⚡ Special',
+    selectionName: '⚡ Special',
+    description: 'Sets Opus to agnes-2.5-pro, Sonnet to agnes-2.5-flash, Haiku and Subagent to agnes-2.5-flash.',
+    selectionDescription: 'Opus => agnes-2.5-pro, Sonnet => agnes-2.5-flash, Haiku and Subagent => agnes-2.5-flash.',
+    aliases: ['gpt-5.5-sp', 'special'],
+    requiredModels: ['agnes-2.5-pro', 'agnes-2.5-flash'],
     environment: createModelEnvironment({
-      opus: 'claude-gpt-5.5-sp',
-      sonnet: 'claude-gpt-5.5-sp',
-      haiku: 'claude-gpt-5.4-mini-sp',
-      subagent: 'claude-gpt-5.4-mini-sp',
+      opus: 'agnes-2.5-pro',
+      sonnet: 'agnes-2.5-flash',
+      haiku: 'agnes-2.5-flash',
+      subagent: 'agnes-2.5-flash',
     }),
   },
   {
@@ -436,7 +436,7 @@ function normalizeStrategyValue(strategyValue) {
     return 'claude-gpt';
   }
 
-  if (strategyValue === 'gpt-5.5-sp' || strategyValue === 'gpt-5.4-sp') {
+  if (strategyValue === 'gpt-5.5-sp' || strategyValue === 'gpt-5.4-sp' || strategyValue === 'special') {
     return 'claude-gpt-special';
   }
 
