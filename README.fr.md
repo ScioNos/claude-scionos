@@ -81,7 +81,7 @@ npx claude-scionos --strategy aws --no-prompt -p "Résume ce dépôt"
 - `claude` : sur `--service llm`, utilise Claude Code nativement sans forcer de variables de modèles (identique à `default` mais via le endpoint LLM)
 - `claude-gpt` : configure les variables vers la famille GPT
   Opus utilise `claude-gpt-5.5`, Sonnet utilise `claude-gpt-5.4`, Haiku et les sous-agents utilisent `claude-gpt-5.4-mini`
-- `claude-gpt-special` : sur `--service llm`, utilise `claude-gpt-5.5-sp` pour Opus et Sonnet, et `claude-gpt-5.4-mini-sp` pour Haiku et les sous-agents
+- `claude-gpt-special` : sur `--service llm` (affiché `⚡ Special`), utilise `agnes-2.5-pro` pour Opus, et `agnes-2.5-flash` pour Sonnet, Haiku et les sous-agents
 - `deepseek-v4` : utilise `claude-deepseek-v4-pro` pour Opus/Sonnet et `claude-deepseek-v4-flash` pour Haiku/sous-agents
 - `deepseek-v4-beta` : même mapping de modèles que `deepseek-v4`, disponible sur `routerlab` et `llm`
 - `minimax-m2.7` : sur `--service llm`, affiche `minimax-m2.7` et utilise `claude-minimax-m2.7` pour Opus, Sonnet, Haiku et les sous-agents
