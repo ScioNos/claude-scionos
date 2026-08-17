@@ -564,7 +564,7 @@ async function resolveStrategyChoice(parsed, modelIds, serviceConfig) {
     return finalizeChoice(selected);
 }
 
-async function resolveSubagentModelChoice(parsed, serviceConfig, strategyValue) {
+async function resolveSubagentModelChoice(parsed, serviceConfig) {
 
     if (parsed.subagentModel !== 'default') {
         getSubagentModelOverride(parsed.subagentModel, serviceConfig?.value);
@@ -773,29 +773,29 @@ async function main() {
 
     if (parsed.version) {
         console.log(pkg.version);
-        process.exit(0);
+        return;
     }
 
     if (parsed.help) {
         showHelp();
-        process.exit(0);
+        return;
     }
 
     const serviceConfig = resolveSelectedService(parsed.service);
 
     if (parsed.command === 'auth') {
         await runAuthCommand(parsed.authAction, serviceConfig);
-        process.exit(0);
+        return;
     }
 
     if (parsed.command === 'doctor') {
         await runDoctor(serviceConfig);
-        process.exit(0);
+        return;
     }
 
     if (parsed.listStrategies) {
         await runListStrategies(serviceConfig);
-        process.exit(0);
+        return;
     }
 
     const interactive = !parsed.noPrompt;
@@ -823,7 +823,7 @@ async function main() {
     }
 
     const modelChoice = await resolveStrategyChoice(parsed, validation.models, serviceConfig);
-    const subagentModelChoice = await resolveSubagentModelChoice(parsed, serviceConfig, modelChoice);
+    const subagentModelChoice = await resolveSubagentModelChoice(parsed, serviceConfig);
     const finalBaseUrl = resolveServiceBaseUrl(serviceConfig.value);
     const env = buildClaudeLaunchEnvironment(token, serviceConfig, modelChoice, {
         subagentModel: subagentModelChoice

@@ -45,7 +45,6 @@ const LLM_CLAUDE_MODELS = [
   'claude-opus-4-6',
   'claude-sonnet-4-6',
 ];
-const LLM_SUBAGENT_MODEL = 'claude-sonnet-4-6';
 const AWS_CLAUDE_MODELS = [
   'aws-claude-haiku-4-5-20251001',
   'aws-claude-sonnet-4-6',
@@ -324,7 +323,7 @@ function extractModelIds(payload) {
 }
 
 function canProceedWithValidation(validation) {
-  return validation.valid === true;
+  return validation?.valid === true;
 }
 
 function normalizeServiceValue(serviceValue) {
@@ -388,6 +387,7 @@ function getServiceStrategies(serviceValue = DEFAULT_SERVICE) {
           ...strategy,
           selectionDescription: 'Standard behavior. Claude decides which model to use.',
           requiredModels: LLM_CLAUDE_MODELS,
+          environment: {},
         };
       }
 
@@ -436,7 +436,7 @@ function normalizeStrategyValue(strategyValue) {
     return 'claude-gpt';
   }
 
-  if (strategyValue === 'gpt-5.4-sp') {
+  if (strategyValue === 'gpt-5.5-sp' || strategyValue === 'gpt-5.4-sp') {
     return 'claude-gpt-special';
   }
 
@@ -638,7 +638,6 @@ function getStrategyEnvironment(strategyValue, serviceValue = DEFAULT_SERVICE, o
 
   const environment = {...(strategy.environment ?? {})};
   const normalizedServiceValue = normalizeServiceValue(serviceValue);
-  const normalizedStrategyValue = normalizeStrategyValue(strategyValue);
   const subagentModelOverride = getSubagentModelOverride(options.subagentModel, normalizedServiceValue);
 
   if (subagentModelOverride) {
