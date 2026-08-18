@@ -5,24 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [5.5.0] - 2026-08-18
 
 ### Added
 - **LLM Proxy Support**: Integrated local long-running HTTP LLM proxy (`src/llm-proxy.js`) to sanitize credentials, validate model requests, and manage requests forwarding seamlessly for Claude Code.
 - **Updated Model Catalog**: Aligned RouterLab and LLM services with Wrapper-ScioNos:
   - Claude Native: `claude-fable-5`, `claude-opus-5`, `claude-sonnet-5`, `claude-haiku-4-5`.
-  - Claude via AWS: `aws-claude-opus-5`, `aws-claude-sonnet-5`, `aws-claude-haiku-4-5`.
+  - Claude via AWS (-50%): `aws-claude-opus-5`, `aws-claude-sonnet-5`, `aws-claude-haiku-4-5`.
   - OpenAI GPT: `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`.
   - DeepSeek V4: `deepseek-v4-pro-0813`, `deepseek-v4-flash-0731`.
   - Single model routes: `qwen3.8-max`, `grok-4.6`, `minimax-m3`, `glm-5.2`, `kimi-k3`.
-- **Enhanced Subagents**: Added support for `claude-haiku-4-5`, `aws-claude-haiku-4-5`, `deepseek-v4-flash-0731`, `gpt-5.6-luna`.
+- **Enhanced Subagents**: Added support for `claude-haiku-4-5`, `aws-claude-haiku-4-5`, `deepseek-v4-flash-0731`, and `gpt-5.6-luna`.
 - **Environment Isolation**: Added `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS` and `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST` alongside sanitization of ambient Anthropic routing variables.
-
-## [5.5.0] - 2026-08-17
-
-### Added
-- **Special Strategy (`⚡ Special`)**: Renamed the interactive label of `claude-gpt-special` to `⚡ Special` on `--service llm` and added `--strategy special` alias support.
-- **Agnes Model Routing**: Updated `⚡ Special` to route Opus to `agnes-2.5-pro`, and Sonnet, Haiku, and subagents to `agnes-2.5-flash`.
 
 ### Fixed
 - **Windows Exit Cleanup**: Resolved libuv asynchronous handle assertions on Windows when running direct commands (`--list-strategies`, `doctor`, `auth`).
