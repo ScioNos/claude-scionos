@@ -29,27 +29,35 @@ import { fileURLToPath } from 'node:url';
 import { isClaudeCodeInstalled, detectOS, checkGitBashOnWindows, getInstallationInstructions } from './src/detectors/claude-only.js';
 import {
     DEFAULT_SERVICE,
+    LEGACY_TOKEN_ENV_KEY,
     SERVICES,
     assessStrategy,
     assessStrategyLaunch,
     canProceedWithValidation,
     deleteStoredToken,
+    getAuthorizedClaudeCodeModels,
+    getClaudeCodeStrategyEnvironment,
+    getClaudeCodeSubagentModels,
     getFallbackStrategy,
     getSecureStorageBackend,
-    getServiceConfig,
     getServiceStrategies,
     getStoredToken,
     getStoredTokenStatus,
     getStrategyChoices,
-    getStrategyEnvironment,
+    getStrategyDisplayName,
     getSubagentModelOverride,
     hasVerifiedModelIds,
     listStrategies,
+    normalizeServiceValue,
+    normalizeStrategyValue,
+    requireServiceConfig,
     resolveServiceBaseUrl,
+    resolveServiceEnvToken,
     storeToken,
     validateToken,
     validateTokenFormat
 } from './src/routerlab.js';
+import { startLongRunningLlmProxy, stopLongRunningLlmProxy } from './src/llm-proxy.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('./package.json');
@@ -70,6 +78,53 @@ const SIGNAL_EXIT_CODES = {
     SIGALRM: 142,
     SIGTERM: 143
 };
+
+export const CLAUDE_CODE_TEMPORARY_ENVIRONMENT = {
+    CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: '1',
+    CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST: '1',
+};
+
+function isClaudeCodeRoutingEnvironmentKey(key) {
+    const normalized = String(key).toUpperCase();
+    const routerLabTokenKeys = new Set([
+        LEGACY_TOKEN_ENV_KEY,
+        ...Object.values(SERVICES).flatMap((service) => service.tokenEnvKeys ?? []),
+    ]);
+    if (routerLabTokenKeys.has(normalized)) return true;
+    if (normalized === 'NO_PROXY') return true;
+    if ([
+        'ANTHROPIC_API_KEY',
+        'ANTHROPIC_AUTH_TOKEN',
+        'ANTHROPIC_BASE_URL',
+        'ANTHROPIC_BETAS',
+        'ANTHROPIC_CUSTOM_HEADERS',
+        'ANTHROPIC_MODEL',
+        'ANTHROPIC_SMALL_FAST_MODEL',
+        'ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION',
+        'ANTHROPIC_WORKSPACE_ID',
+        'AWS_BEARER_TOKEN_BEDROCK',
+        'CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST',
+        'CLAUDE_CODE_SUBAGENT_MODEL',
+        'CLAUDE_CODE_USE_ANTHROPIC_AWS',
+        'CLAUDE_CODE_USE_BEDROCK',
+        'CLAUDE_CODE_USE_FOUNDRY',
+        'CLAUDE_CODE_USE_MANTLE',
+        'CLAUDE_CODE_USE_VERTEX',
+    ].includes(normalized)) return true;
+    return /^ANTHROPIC_(?:AWS|BEDROCK|FOUNDRY|VERTEX)_/.test(normalized)
+        || /^ANTHROPIC_CUSTOM_MODEL_OPTION(?:_|$)/.test(normalized)
+        || /^ANTHROPIC_DEFAULT_(?:FABLE|HAIKU|OPUS|SONNET)_MODEL(?:_|$)/.test(normalized);
+}
+
+function mergeNoProxyValues(environment, loopbackHost) {
+    const values = Object.entries(environment)
+        .filter(([key]) => key.toUpperCase() === 'NO_PROXY')
+        .flatMap(([, value]) => String(value ?? '').split(','))
+        .map((value) => value.trim())
+        .filter(Boolean);
+    values.push('127.0.0.1', 'localhost', '::1', loopbackHost);
+    return [...new Set(values.map((value) => value.toLowerCase()))].join(',');
+}
 
 function normalizeEntrypointPath(candidate) {
     if (!candidate) {
@@ -131,7 +186,7 @@ function showQuickDocs() {
         ['claude-scionos', 'Guided launch'],
         ['claude-scionos doctor', 'Diagnose setup and RouterLab access'],
         ['claude-scionos auth login', 'Save your token securely'],
-        ['claude-scionos auth login --service llm', 'Save your RouterLab LLM invitation token'],
+        ['claude-scionos auth login --service llm', 'Save your RouterLab LLM token'],
         ['claude-scionos --list-strategies', 'Show routing options and availability']
     ];
     const commandWidth = Math.max(...commands.map(([command]) => command.length)) + 2;
@@ -150,7 +205,7 @@ function showHelp() {
     console.log(chalk.gray("Flags"));
     console.log(`  ${chalk.cyan("--strategy <value>")}    Preselect a strategy without opening the menu`);
     console.log(`  ${chalk.cyan(`--service <${supportedServices}>`)}  Select the RouterLab access target (${chalk.white("llm")} is invitation-only)`);
-    console.log(`  ${chalk.cyan("--subagent-model <default|haiku|gpt-5.4-mini|claude-deepseek-v4-flash>")}  Override the Claude Code subagent model`);
+    console.log(`  ${chalk.cyan("--subagent-model <model>")}  Override the Claude Code subagent model`);
     console.log(`  ${chalk.cyan("--no-prompt")}           Do not ask any interactive question`);
     console.log(`  ${chalk.cyan("--list-strategies")}     List strategies and availability`);
     console.log(`  ${chalk.cyan("--scionos-debug")}       Show launch diagnostics`);
@@ -163,9 +218,9 @@ function showHelp() {
     console.log(`  ${chalk.cyan("claude-scionos auth test")}`);
     console.log("");
     console.log(chalk.gray("Token sources"));
-    console.log(`  1. ${chalk.white("ANTHROPIC_AUTH_TOKEN")} environment variable`);
-    console.log(`  2. secure local storage via ${chalk.white("claude-scionos auth login")} or ${chalk.white("claude-scionos auth login --service llm")}`);
-    console.log(`  3. manual prompt in guided mode`);
+    console.log(`  1. Service environment variables (ROUTERLAB_API_KEY, ROUTERLAB_LLM_API_KEY, ANTHROPIC_AUTH_TOKEN)`);
+    console.log(`  2. Secure local storage via ${chalk.white("claude-scionos auth login")} or ${chalk.white("claude-scionos auth login --service llm")}`);
+    console.log(`  3. Manual prompt in guided mode`);
     console.log("");
 }
 
@@ -198,34 +253,16 @@ function getStrategyIndicator(strategyValue, modelIds, serviceValue) {
     return launchReadiness.ready ? chalk.green('●') : chalk.red('●');
 }
 
-function getStrategyMenuLabel(strategyValue) {
-    const strategy = getServiceStrategies(DEFAULT_SERVICE)
-        .concat(getServiceStrategies('llm'))
-        .find((entry) => entry.value === strategyValue || entry.aliases?.includes(strategyValue));
-
-    return strategy?.selectionName || strategy?.name || strategyValue;
-}
-
-function normalizeStrategyValue(strategy) {
-    return strategy?.trim() || null;
+function getStrategyMenuLabel(strategyValue, serviceValue = DEFAULT_SERVICE) {
+    return getStrategyDisplayName(strategyValue, serviceValue);
 }
 
 function normalizeSubagentModelValue(subagentModel) {
     return subagentModel?.trim()?.toLowerCase() || 'default';
 }
 
-function normalizeServiceValue(service) {
-    return service?.trim()?.toLowerCase() || DEFAULT_SERVICE;
-}
-
 function resolveSelectedService(serviceValue) {
-    const service = getServiceConfig(serviceValue);
-    if (service) {
-        return service;
-    }
-
-    const supported = Object.keys(SERVICES).join(', ');
-    throw new Error(`Unknown service "${serviceValue}". Supported values: ${supported}.`);
+    return requireServiceConfig(serviceValue);
 }
 
 function getRequiredOptionValue(argv, index, optionName) {
@@ -344,26 +381,26 @@ function parseWrapperArgs(argv) {
     return parsed;
 }
 
-function getEnvironmentToken() {
-    return process.env.ANTHROPIC_AUTH_TOKEN?.trim() || null;
+function getEnvironmentToken(serviceValue = DEFAULT_SERVICE) {
+    return resolveServiceEnvToken(serviceValue, process.env).token;
 }
 
 function getAvailableTokenCandidate(serviceValue) {
-    const envToken = getEnvironmentToken();
-    if (envToken) {
-        return { token: envToken, source: 'environment' };
+    const envTokenRes = resolveServiceEnvToken(serviceValue, process.env);
+    if (envTokenRes.token) {
+        return { token: envTokenRes.token, source: 'environment', envKey: envTokenRes.envKey };
     }
 
     try {
         const storedToken = getStoredToken(serviceValue);
         if (storedToken) {
-            return { token: storedToken, source: 'secure-store' };
+            return { token: storedToken, source: 'secure-store', envKey: null };
         }
     } catch {
-        return { token: null, source: 'secure-store-error' };
+        return { token: null, source: 'secure-store-error', envKey: null };
     }
 
-    return { token: null, source: 'none' };
+    return { token: null, source: 'none', envKey: null };
 }
 
 function formatTokenSource(source) {
@@ -473,7 +510,8 @@ async function resolveLaunchToken(noPrompt, serviceConfig) {
     }
 
     if (noPrompt) {
-        throw new Error(`ANTHROPIC_AUTH_TOKEN or a securely stored token is required when using --no-prompt for ${serviceConfig.tokenPromptLabel}`);
+        const tokenKey = serviceConfig.tokenEnvKeys?.[0] || LEGACY_TOKEN_ENV_KEY;
+        throw new Error(`${tokenKey} or a securely stored token is required when using --no-prompt for ${serviceConfig.tokenPromptLabel}`);
     }
 
     const prompted = await promptAndValidateToken(`Please enter your ${serviceConfig.tokenPromptLabel} token:`, serviceConfig);
@@ -486,14 +524,27 @@ async function resolveLaunchToken(noPrompt, serviceConfig) {
 }
 
 function buildClaudeLaunchEnvironment(token, serviceConfig, strategyValue, options = {}) {
+    const { env: sourceEnv = process.env, subagentModel = null } = options;
+    const environment = {};
+    for (const [key, value] of Object.entries(sourceEnv)) {
+        if (!isClaudeCodeRoutingEnvironmentKey(key)) {
+            environment[key] = value;
+        }
+    }
+    const targetBaseUrl = options.targetBaseUrl || resolveServiceBaseUrl(serviceConfig.value);
+    const noProxy = mergeNoProxyValues(sourceEnv, new URL(targetBaseUrl).hostname);
+
     return {
-        ...process.env,
-        ANTHROPIC_BASE_URL: resolveServiceBaseUrl(serviceConfig.value),
+        ...environment,
+        ...CLAUDE_CODE_TEMPORARY_ENVIRONMENT,
+        NO_PROXY: noProxy,
+        no_proxy: noProxy,
+        ANTHROPIC_BASE_URL: targetBaseUrl,
         ANTHROPIC_AUTH_TOKEN: token,
-        ANTHROPIC_API_KEY: "",
-        ...getStrategyEnvironment(strategyValue, serviceConfig.value, {
-            subagentModel: options.subagentModel
-        })
+        ANTHROPIC_API_KEY: '',
+        ...getClaudeCodeStrategyEnvironment(strategyValue, serviceConfig.value, {
+            subagentModel
+        }),
     };
 }
 
@@ -528,13 +579,17 @@ async function resolveStrategyChoice(parsed, modelIds, serviceConfig) {
     }
 
     if (parsed.noPrompt) {
-        return finalizeChoice('default');
+        const strategies = getServiceStrategies(serviceConfig.value);
+        const defaultStrategy = strategies.find((strategy) => (
+            assessStrategyLaunch(strategy.value, modelIds, serviceConfig.value).ready
+        )) || strategies[0];
+        return finalizeChoice(defaultStrategy.value);
     }
 
     const strategyChoices = getStrategyChoices(modelIds, serviceConfig.value).map((choice) => {
         const launchReadiness = assessStrategyLaunch(choice.value, modelIds, serviceConfig.value);
         const disabled = hasVerifiedModelIds(modelIds) && !launchReadiness.ready ? launchReadiness.note : false;
-        const menuLabel = getStrategyMenuLabel(choice.value);
+        const menuLabel = getStrategyMenuLabel(choice.value, serviceConfig.value);
         return {
             ...choice,
             disabled,
@@ -565,7 +620,6 @@ async function resolveStrategyChoice(parsed, modelIds, serviceConfig) {
 }
 
 async function resolveSubagentModelChoice(parsed, serviceConfig) {
-
     if (parsed.subagentModel !== 'default') {
         getSubagentModelOverride(parsed.subagentModel, serviceConfig?.value);
         return parsed.subagentModel;
@@ -575,27 +629,18 @@ async function resolveSubagentModelChoice(parsed, serviceConfig) {
         return 'default';
     }
 
+    const availableSubagents = getClaudeCodeSubagentModels(serviceConfig.value);
     const choices = [
         {
-            name: 'Strategy default',
+            name: `Strategy default`,
             value: 'default',
             description: 'Use the subagent model defined by the selected strategy.',
         },
-        {
-            name: 'Claude Haiku',
-            value: 'haiku',
-            description: 'Force Claude Code subagents to claude-haiku-4-5-20251001.',
-        },
-        {
-            name: 'GPT 5.4 mini',
-            value: 'gpt-5.4-mini',
-            description: 'Force Claude Code subagents to gpt-5.4-mini.',
-        },
-        {
-            name: 'DeepSeek V4 flash',
-            value: 'claude-deepseek-v4-flash',
-            description: 'Force Claude Code subagents to claude-deepseek-v4-flash.',
-        },
+        ...availableSubagents.map((model) => ({
+            name: model,
+            value: model,
+            description: `Force Claude Code subagents to ${model}.`,
+        })),
     ];
 
     return select({
@@ -608,14 +653,14 @@ function showStrategies(modelIds = null, serviceConfig) {
     const strategies = listStrategies(modelIds, serviceConfig.value);
     showSection('Strategies', strategies.map((strategy) => {
         const indicator = getStrategyIndicator(strategy.value, modelIds, serviceConfig.value);
-        return `${indicator} ${chalk.white(getStrategyMenuLabel(strategy.value))} ${chalk.gray(`(${strategy.value})`)}\n    ${[strategy.description, strategy.availability.note].filter(Boolean).join(' ')}`;
+        return `${indicator} ${chalk.white(getStrategyMenuLabel(strategy.value, serviceConfig.value))} ${chalk.gray(`(${strategy.value})`)}\n    ${[strategy.description, strategy.availability.note].filter(Boolean).join(' ')}`;
     }));
 }
 
 async function runAuthCommand(action, serviceConfig) {
     showBanner();
     const storage = getSecureStorageBackend();
-    const envToken = getEnvironmentToken();
+    const envToken = getEnvironmentToken(serviceConfig.value);
     const storedStatus = getStoredTokenStatus(serviceConfig.value);
 
     if (action === 'status') {
@@ -689,7 +734,7 @@ async function runDoctor(serviceConfig) {
     }
     showStatus('Secure storage', storage.supported ? 'ok' : 'warn', storage.supported ? storage.backend : storage.reason);
     showStatus('Stored token', storedStatus.stored ? 'ok' : 'warn', storedStatus.stored ? 'available' : 'not stored');
-    showStatus('Env token', getEnvironmentToken() ? 'ok' : 'warn', getEnvironmentToken() ? 'available' : 'not set');
+    showStatus('Env token', getEnvironmentToken(serviceConfig.value) ? 'ok' : 'warn', getEnvironmentToken(serviceConfig.value) ? 'available' : 'not set');
     console.log('');
 
     const candidate = getAvailableTokenCandidate(serviceConfig.value);
@@ -822,55 +867,97 @@ async function main() {
         console.log(chalk.green(`✓ Using ${formatTokenSource(source)} token.`));
     }
 
-    const modelChoice = await resolveStrategyChoice(parsed, validation.models, serviceConfig);
+    const modelChoice = await resolveStrategyChoice(parsed, validation?.models, serviceConfig);
     const subagentModelChoice = await resolveSubagentModelChoice(parsed, serviceConfig);
-    const finalBaseUrl = resolveServiceBaseUrl(serviceConfig.value);
-    const env = buildClaudeLaunchEnvironment(token, serviceConfig, modelChoice, {
-        subagentModel: subagentModelChoice
-    });
+    const targetBaseUrl = resolveServiceBaseUrl(serviceConfig.value);
 
-    if (interactive) {
-        showSection('Launch Summary', [
-            `${chalk.white('Service:')} ${serviceConfig.label}`,
-            `${chalk.white('Token source:')} ${formatTokenSource(source)}`,
-            `${chalk.white('Strategy:')} ${modelChoice}`,
-            `${chalk.white('Subagent model:')} ${subagentModelChoice}`,
-            `${chalk.white('Endpoint:')} ${finalBaseUrl}`,
-            `${chalk.white('Mode:')} ${parsed.noPrompt ? 'non-interactive' : 'guided'}`
-        ]);
-        console.log(chalk.green(`🚀 Launching Claude Code [${modelChoice}]...\n`));
-    }
+    const authorizedModels = new Set(getAuthorizedClaudeCodeModels(serviceConfig.value));
+    const allowedModelIds = validation?.models
+        ? validation.models.filter((model) => authorizedModels.has(model))
+        : [...authorizedModels];
 
-    const child = spawn(claudeStatus.cliPath, parsed.claudeArgs, {
-        stdio: 'inherit',
-        env: env,
-        shell: shouldSpawnWithShell(claudeStatus.cliPath)
-    });
+    let proxy = null;
+    let child = null;
 
-    child.on('exit', (code, signal) => {
-        process.exit(resolveProcessExitCode(code, signal));
-    });
+    try {
+        proxy = await startLongRunningLlmProxy({
+            targetBaseUrl,
+            routerlabToken: token,
+            upstreamAuth: 'anthropic',
+            allowedModels: allowedModelIds.length > 0 ? allowedModelIds : null,
+        });
 
-    child.on('error', (err) => {
-        console.error(chalk.red(`\n❌ Error launching Claude CLI:`));
-        if (err.code === 'ENOENT') {
-            console.error(chalk.yellow(`   Executable not found. Try 'npm install -g @anthropic-ai/claude-code'`));
-        } else if (err.code === 'EACCES') {
-            console.error(chalk.yellow(`   Permission denied.`));
-        } else {
-            console.error(chalk.yellow(`   ${err.message}`));
+        const env = buildClaudeLaunchEnvironment(proxy.gatewayToken, serviceConfig, modelChoice, {
+            subagentModel: subagentModelChoice,
+            targetBaseUrl: proxy.baseUrl,
+        });
+
+        const selectedStrategyName = getStrategyDisplayName(modelChoice, serviceConfig.value);
+
+        if (interactive) {
+            showSection('Launch Summary', [
+                `${chalk.white('Service:')}        ${serviceConfig.label}`,
+                `${chalk.white('Token source:')}   ${formatTokenSource(source)}`,
+                `${chalk.white('Strategy:')}       ${selectedStrategyName}`,
+                `${chalk.white('Subagent model:')} ${subagentModelChoice}`,
+                `${chalk.white('Endpoint:')}       ${proxy.baseUrl} -> ${targetBaseUrl}`,
+                `${chalk.white('Mode:')}           ${parsed.noPrompt ? 'non-interactive' : 'guided'}`
+            ]);
+            console.log(chalk.green(`🚀 Launching Claude Code [${selectedStrategyName}]...\n`));
         }
-        process.exit(1);
-    });
 
-    process.on('SIGINT', () => {
-        // Claude handles SIGINT; the wrapper stays alive until the child exits.
-    });
+        child = spawn(claudeStatus.cliPath, parsed.claudeArgs, {
+            stdio: 'inherit',
+            env: env,
+            shell: shouldSpawnWithShell(claudeStatus.cliPath)
+        });
 
-    process.on('SIGTERM', () => {
-        if (child) child.kill('SIGTERM');
-        process.exit(resolveProcessExitCode(null, 'SIGTERM'));
-    });
+        const cleanupAndExit = async (code, signal) => {
+            if (proxy) {
+                await stopLongRunningLlmProxy(proxy, { graceMs: 1000 }).catch(() => {});
+                proxy = null;
+            }
+            process.exit(resolveProcessExitCode(code, signal));
+        };
+
+        child.on('exit', (code, signal) => {
+            cleanupAndExit(code, signal);
+        });
+
+        child.on('error', async (err) => {
+            if (proxy) {
+                await stopLongRunningLlmProxy(proxy, { graceMs: 500 }).catch(() => {});
+                proxy = null;
+            }
+            console.error(chalk.red(`\n❌ Error launching Claude CLI:`));
+            if (err.code === 'ENOENT') {
+                console.error(chalk.yellow(`   Executable not found. Try 'npm install -g @anthropic-ai/claude-code'`));
+            } else if (err.code === 'EACCES') {
+                console.error(chalk.yellow(`   Permission denied.`));
+            } else {
+                console.error(chalk.yellow(`   ${err.message}`));
+            }
+            process.exit(1);
+        });
+
+        process.on('SIGINT', () => {
+            // Child CLI receives and handles SIGINT directly
+        });
+
+        process.on('SIGTERM', async () => {
+            if (child) child.kill('SIGTERM');
+            if (proxy) {
+                await stopLongRunningLlmProxy(proxy, { graceMs: 500 }).catch(() => {});
+                proxy = null;
+            }
+            process.exit(resolveProcessExitCode(null, 'SIGTERM'));
+        });
+    } catch (error) {
+        if (proxy) {
+            await stopLongRunningLlmProxy(proxy, { graceMs: 500 }).catch(() => {});
+        }
+        throw error;
+    }
 }
 
 const isEntrypoint = normalizeEntrypointPath(process.argv[1]) === normalizeEntrypointPath(fileURLToPath(import.meta.url));

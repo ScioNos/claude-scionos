@@ -8,13 +8,13 @@ _[🇫🇷 Lire en français](./README.fr.md)_
 
 - Guided launch for first-time users
 - `--strategy` to preselect a routing strategy
-- `--subagent-model` to keep the strategy default or force subagents to Haiku, GPT 5.4 mini, or claude-deepseek-v4-flash on the default RouterLab service
+- `--subagent-model` to keep the strategy default or select a specific subagent model
 - `--service llm` for invitation-only RouterLab LLM access
 - `--no-prompt` for automation and CI
 - `--list-strategies` to inspect available routes
 - `doctor` to diagnose local setup quickly
 - `auth login|status|change|logout|test` for secure token management
-- Direct Claude Code calls to RouterLab with native model environment variables
+- Secure local proxy forwarding Claude Code requests directly to RouterLab with model validation and isolated temporary credentials
 
 ## Requirements
 
@@ -57,11 +57,9 @@ npx claude-scionos auth test
 npx claude-scionos --strategy aws
 npx claude-scionos --service llm --strategy claude
 npx claude-scionos --service llm --strategy claude-gpt
-npx claude-scionos --service llm --strategy claude-gpt-special
-npx claude-scionos --service llm --strategy deepseek-v4
-npx claude-scionos --service llm --strategy deepseek-v4-beta
-npx claude-scionos --service llm --strategy minimax-m2.7
-npx claude-scionos --strategy deepseek-v4 --subagent-model haiku
+npx claude-scionos --service llm --strategy qwen3.8-max
+npx claude-scionos --service llm --strategy deepseek
+npx claude-scionos --strategy deepseek --subagent-model haiku
 npx claude-scionos --strategy aws --no-prompt -p "Summarize this repo"
 ```
 
@@ -71,43 +69,46 @@ npx claude-scionos --strategy aws --no-prompt -p "Summarize this repo"
 - `--service llm` switches the launcher to `https://llm-api.routerlab.ch`
 - `llm` is intended for invitation-only access
 - Tokens stored with `auth login --service llm` are kept separate from the default RouterLab token
-- `llm` currently exposes `claude`, `claude-gpt`, `claude-gpt-special`, `deepseek-v4`, `deepseek-v4-beta`, `minimax-m2.7`, and `glm-5.1`
-- `routerlab` also exposes `aws`, `claude-gpt`, `deepseek-v4`, `deepseek-v4-beta`, `claude-kimi-k2.6`, and `glm-5.1`
+- `llm` currently exposes `claude`, `claude-gpt`, `qwen3.8-max`, `minimax-m3`, `grok-4.6`, `glm-5.2`, and `deepseek`
+- `routerlab` exposes `default`, `aws`, `claude-gpt`, `deepseek`, `kimi-k3`, `glm-5.2`, and `minimax-m3`
 
 ## Strategies
 
-- `default`: use Claude Code normally without forcing model environment variables
-- `aws`: sets Claude Code model variables to RouterLab AWS-backed Claude variants (Opus `aws-claude-opus-4-8`, Sonnet `aws-claude-sonnet-4-6`, Haiku `aws-claude-haiku-4-5-20251001`)
-- `claude`: on `--service llm`, uses Claude Code natively without forcing model environment variables (same as `default` but via the LLM endpoint)
-- `claude-gpt`: sets model variables to the GPT family
-  Opus uses `claude-gpt-5.5`, Sonnet uses `claude-gpt-5.4`, Haiku and subagents use `claude-gpt-5.4-mini`
-- `claude-gpt-special`: on `--service llm` (shown as `⚡ Special`), uses `agnes-2.5-pro` for Opus, and `agnes-2.5-flash` for Sonnet, Haiku, and subagents
-- `deepseek-v4`: uses `claude-deepseek-v4-pro` for Opus/Sonnet and `claude-deepseek-v4-flash` for Haiku/subagents
-- `deepseek-v4-beta`: same model mapping as `deepseek-v4`, available on both `routerlab` and `llm`
-- `minimax-m2.7`: on `--service llm`, shown as `minimax-m2.7` and uses `claude-minimax-m2.7` for Opus, Sonnet, Haiku, and subagents
-- `claude-kimi-k2.6`: uses `claude-kimi-k2.6` for Opus, Sonnet, Haiku, and subagents
-- `glm-5.1`: uses `claude-glm-5.1` for Opus, Sonnet, Haiku, and subagents
+### RouterLab (Default)
+- `default`: Claude Native (Custom: `claude-fable-5`, Opus: `claude-opus-5`, Sonnet: `claude-sonnet-5`, Haiku: `claude-haiku-4-5`)
+- `aws`: Claude via AWS (-50%) (`aws-claude-opus-5`, `aws-claude-sonnet-5`, `aws-claude-haiku-4-5`)
+- `claude-gpt`: OpenAI GPT (`gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`)
+- `deepseek`: DeepSeek V4 (`deepseek-v4-pro-0813`, `deepseek-v4-flash-0731`)
+- `kimi-k3`: Kimi K3 (`kimi-k3`)
+- `glm-5.2`: GLM 5.2 (`glm-5.2`)
+- `minimax-m3`: MiniMax M3 (`minimax-m3`)
+
+### RouterLab LLM (`--service llm`)
+- `claude`: Claude LLM (`claude-fable-5`, `claude-opus-5`, `claude-sonnet-5`)
+- `claude-gpt`: OpenAI GPT (`gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`)
+- `qwen3.8-max`: Qwen 3.8 Max (`qwen3.8-max`)
+- `minimax-m3`: MiniMax M3 (`minimax-m3`)
+- `grok-4.6`: Grok 4.6 (`grok-4.6`)
+- `glm-5.2`: GLM 5.2 (`glm-5.2`)
+- `deepseek`: DeepSeek V4 (`deepseek-v4-pro-0813`, `deepseek-v4-flash-0731`)
 
 Use `--list-strategies` to see the strategies available for the selected service and their live availability when a token is available.
 
 ## Subagent model
 
-By default, each strategy keeps its own subagent model. On the default RouterLab service, you can override only Claude Code subagents without changing the main Opus, Sonnet, and Haiku model variables:
+By default, each strategy configures its own default subagent model. You can override only Claude Code subagents without changing the main model variables:
 
-- `--subagent-model default`: keep the strategy default
-- `--subagent-model haiku`: force subagents to `claude-haiku-4-5-20251001`
-- `--subagent-model gpt-5.4-mini`: force subagents to `claude-gpt-5.4-mini`
-- `--subagent-model claude-deepseek-v4-flash`: force subagents to `claude-deepseek-v4-flash`
-
-For example, `--strategy deepseek-v4` uses `claude-deepseek-v4-flash` for subagents by default. Adding `--subagent-model haiku` keeps the DeepSeek main model routing but sets `CLAUDE_CODE_SUBAGENT_MODEL=claude-haiku-4-5-20251001`.
-
-All `--service llm` strategies support the same subagent models as the default service.
+- `--subagent-model default`: keep strategy default
+- `--subagent-model claude-haiku-4-5` (or alias `haiku`): force subagents to `claude-haiku-4-5`
+- `--subagent-model aws-claude-haiku-4-5` (RouterLab only): force subagents to `aws-claude-haiku-4-5`
+- `--subagent-model deepseek-v4-flash-0731` (or alias `flash`): force subagents to `deepseek-v4-flash-0731`
+- `--subagent-model gpt-5.6-luna` (or alias `luna`): force subagents to `gpt-5.6-luna`
 
 ## Token Handling
 
 Token resolution order:
 
-1. `ANTHROPIC_AUTH_TOKEN`
+1. Service environment variables (`ROUTERLAB_API_KEY`, `ROUTERLAB_LLM_API_KEY`, `ANTHROPIC_AUTH_TOKEN`)
 2. Secure local storage from `claude-scionos auth login`
 3. Service-specific secure local storage from `claude-scionos auth login --service llm`
 4. Manual prompt in guided mode
@@ -117,8 +118,6 @@ Secure storage backends:
 - Windows: DPAPI-encrypted local file bound to the current user
 - macOS: Keychain
 - Linux: Secret Service via `secret-tool`
-
-On Windows, `claude-scionos` now lets PowerShell handle only DPAPI encryption and decryption, while Node.js writes and reads the secure token file directly. This fixes the case where the secure token file was created but left empty. If an older file is empty or corrupted, `claude-scionos` treats it as missing instead of trying to use it. Run `claude-scionos auth login` again to store a fresh token.
 
 Manage the token with:
 
@@ -130,14 +129,14 @@ claude-scionos auth logout
 claude-scionos auth test
 ```
 
-## What `--strategy` and `--no-prompt` mean
+## Flags and Options
 
-- `--strategy <value>` skips the interactive strategy menu and selects the route directly
-- `--service <value>` switches between RouterLab targets. `routerlab` is the default and `llm` is invitation-only
-- `--subagent-model <default|haiku|gpt-5.4-mini|claude-deepseek-v4-flash>` overrides the Claude Code subagent model on both the default RouterLab service and `--service llm`
-- `--no-prompt` disables every interactive question
-
-When `--no-prompt` is used, the launcher must already have a token from `ANTHROPIC_AUTH_TOKEN` or secure storage.
+- `--strategy <value>`: skips the interactive strategy menu and selects the route directly
+- `--service <routerlab|llm>`: switches between RouterLab targets (`routerlab` is default, `llm` is invitation-only)
+- `--subagent-model <model>`: overrides the Claude Code subagent model
+- `--no-prompt`: disables interactive prompts (requires a valid token in environment or secure storage)
+- `--list-strategies`: prints available strategies and model status
+- `--scionos-debug`: displays diagnostic logs
 
 ## Doctor
 
@@ -148,34 +147,4 @@ When `--no-prompt` is used, the launcher must already have a token from `ANTHROP
 - Git Bash on Windows
 - secure storage backend
 - stored or environment token presence
-- RouterLab token validation when a token is available
-
-## Compatibility
-
-The wrapper forwards regular Claude Code flags and arguments. RouterLab is called directly by Claude Code; strategies are applied through `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL`, and, where needed, `CLAUDE_CODE_SUBAGENT_MODEL`.
-
-## Troubleshooting
-
-`claude-scionos doctor` should be the first command to run when a client reports an issue.
-
-Common cases:
-
-- `Claude Code CLI not found`: install `@anthropic-ai/claude-code`
-- `Git Bash is required on Windows`: install Git for Windows
-- `ANTHROPIC_AUTH_TOKEN ... is required when using --no-prompt`: set the environment variable or store the token first
-- `Secure token file was created but no encrypted content was written`: update to `4.2.0` or later, then re-run `claude-scionos auth login`
-- `Stored token` is missing on Windows even though you already logged in: re-run `claude-scionos auth login` because the local DPAPI token file may be empty or corrupted
-- `secret-tool not found`: install a Secret Service client on Linux or rely on the environment variable
-
-## Development
-
-```bash
-npm install
-npm test
-npm run lint
-node index.js
-```
-
-## License
-
-MIT. See [LICENSE](./LICENSE).
+- token authentication against the target RouterLab service
