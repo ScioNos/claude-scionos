@@ -69,7 +69,7 @@ npx claude-scionos --strategy aws --no-prompt -p "Résume ce dépôt"
 - `--service llm` bascule le lanceur vers `https://llm-api.routerlab.ch`
 - `llm` est prévu pour un accès sur invitation
 - les tokens enregistrés avec `auth login --service llm` sont stockés séparément du token RouterLab par défaut
-- `llm` expose pour l'instant `claude`, `claude-gpt`, `qwen3.8-max`, `minimax-m3`, `grok-4.6`, `glm-5.2` et `deepseek`
+- `llm` expose pour l'instant `claude`, `claude-gpt`, `qwen3.8-max`, `minimax-m3`, `grok-4.6`, `glm-5.2`, `kimi-k3` et `deepseek`
 - `routerlab` expose `default`, `aws`, `claude-gpt`, `deepseek`, `kimi-k3`, `glm-5.2` et `minimax-m3`
 
 ## Stratégies
@@ -90,6 +90,7 @@ npx claude-scionos --strategy aws --no-prompt -p "Résume ce dépôt"
 - `minimax-m3` : MiniMax M3 (`minimax-m3`)
 - `grok-4.6` : Grok 4.6 (`grok-4.6`)
 - `glm-5.2` : GLM 5.2 (`glm-5.2`)
+- `kimi-k3` : Kimi K3 (`kimi-k3`)
 - `deepseek` : DeepSeek V4 (`deepseek-v4-pro-0813`, `deepseek-v4-flash-0731`)
 
 Utilise `--list-strategies` pour voir les stratégies disponibles pour le service choisi et leur disponibilité réelle quand un token est disponible.
