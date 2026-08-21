@@ -104,7 +104,7 @@ describe('strategy environment mapping', () => {
     });
   });
 
-  it('sets LLM single-model strategies for Qwen, MiniMax, Grok, and GLM', () => {
+  it('sets LLM single-model strategies for Qwen, MiniMax, Grok, GLM, and Kimi', () => {
     expect(getStrategyEnvironment('qwen3.8-max', 'llm')).toEqual({
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'qwen3.8-max',
       ANTHROPIC_DEFAULT_SONNET_MODEL: 'qwen3.8-max',
@@ -124,6 +124,11 @@ describe('strategy environment mapping', () => {
       ANTHROPIC_DEFAULT_OPUS_MODEL: 'glm-5.2',
       ANTHROPIC_DEFAULT_SONNET_MODEL: 'glm-5.2',
       ANTHROPIC_DEFAULT_HAIKU_MODEL: 'glm-5.2',
+    });
+    expect(getStrategyEnvironment('kimi-k3', 'llm')).toEqual({
+      ANTHROPIC_DEFAULT_OPUS_MODEL: 'kimi-k3',
+      ANTHROPIC_DEFAULT_SONNET_MODEL: 'kimi-k3',
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: 'kimi-k3',
     });
   });
 
@@ -195,6 +200,7 @@ describe('strategy metadata', () => {
     expect(assessStrategy('minimax-m3', ['minimax-m3', 'aws-claude-haiku-4-5']).level).toBe('ready');
     expect(assessStrategy('qwen3.8-max', ['qwen3.8-max'], 'llm').level).toBe('ready');
     expect(assessStrategy('grok-4.6', ['grok-4.6'], 'llm').level).toBe('ready');
+    expect(assessStrategy('kimi-k3', ['kimi-k3'], 'llm').level).toBe('ready');
   });
 
   it('marks grouped strategies as partial when one of the required models is missing', () => {
@@ -240,6 +246,7 @@ describe('strategy metadata', () => {
       'minimax-m3',
       'grok-4.6',
       'glm-5.2',
+      'kimi-k3',
       ...DEEPSEEK_V4_MODELS,
     ], 'llm');
 
@@ -250,6 +257,7 @@ describe('strategy metadata', () => {
       'minimax-m3',
       'grok-4.6',
       'glm-5.2',
+      'kimi-k3',
       'deepseek',
     ]);
   });
@@ -289,6 +297,7 @@ describe('strategy metadata', () => {
     expect(llmModels).toContain('qwen3.8-max');
     expect(llmModels).toContain('grok-4.6');
     expect(llmModels).toContain('minimax-m3');
+    expect(llmModels).toContain('kimi-k3');
   });
 });
 
@@ -450,8 +459,8 @@ describe('documentation consistency', () => {
     const readme = fs.readFileSync('README.md', 'utf8');
     const readmeFr = fs.readFileSync('README.fr.md', 'utf8');
 
-    expect(readme).toContain('`llm` currently exposes `claude`, `claude-gpt`, `qwen3.8-max`, `minimax-m3`, `grok-4.6`, `glm-5.2`, and `deepseek`');
-    expect(readmeFr).toContain('`llm` expose pour l\'instant `claude`, `claude-gpt`, `qwen3.8-max`, `minimax-m3`, `grok-4.6`, `glm-5.2` et `deepseek`');
+    expect(readme).toContain('`llm` currently exposes `claude`, `claude-gpt`, `qwen3.8-max`, `minimax-m3`, `grok-4.6`, `glm-5.2`, `kimi-k3`, and `deepseek`');
+    expect(readmeFr).toContain('`llm` expose pour l\'instant `claude`, `claude-gpt`, `qwen3.8-max`, `minimax-m3`, `grok-4.6`, `glm-5.2`, `kimi-k3` et `deepseek`');
     expect(readme).toContain('`routerlab` exposes `default`, `aws`, `claude-gpt`, `deepseek`, `kimi-k3`, `glm-5.2`, and `minimax-m3`');
     expect(readmeFr).toContain('`routerlab` expose `default`, `aws`, `claude-gpt`, `deepseek`, `kimi-k3`, `glm-5.2` et `minimax-m3`');
   });
