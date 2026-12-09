@@ -1,3 +1,13 @@
+> [!WARNING]
+> **This project is deprecated and no longer maintained.**
+> `claude-scionos` (last release: v5.5.1, Claude Code only) has been replaced by **[wrapper-scionos](https://github.com/ScioNos/wrapper-scionos)** — the current ScioNos wrapper (v8.1.0) for Claude Code, Claude Desktop, Claude Cowork, Codex CLI, Codex App and OpenCode, backed by [RouterLab](https://routerlab.ch/en/scionos-wrapper).
+>
+> New users: please install `wrapper-scionos` instead. Existing `claude-scionos` installs keep working, but will receive no further updates.
+>
+> _[🇫🇷 Ce projet est déprécié et remplacé par wrapper-scionos](https://github.com/ScioNos/wrapper-scionos)_
+
+---
+
 # Claude Code for RouterLab
 
 `claude-scionos` is a RouterLab launcher for the official Claude Code CLI. It keeps the normal Claude Code workflow, while adding guided onboarding, model strategy configuration, secure token storage, and a `doctor` command for client support.
